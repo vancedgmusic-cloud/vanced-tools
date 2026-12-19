@@ -350,6 +350,15 @@ tfoot td{background:var(--brand-fill); color:var(--brand-fill-ink); font-weight:
 .sheet-action__sub{font-size:11.5px; font-weight:500; color:var(--ink-soft); margin-top:1px;}
 .sheet-action__text{flex:1;}
 .sheet-divider{height:1px; background:var(--border); margin:8px 0;}
+.sheet-group{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); margin:4px 12px 2px;}
+.restore-box{
+  width:100%; min-height:130px; resize:vertical; border:1.5px solid var(--border-strong); border-radius:var(--radius-md);
+  background:var(--surface-alt); color:var(--ink); font:13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding:10px 12px; margin-bottom:12px; word-break:break-all;
+}
+.restore-box:focus{outline:none; border-color:var(--brand-line);}
+.sheet-btnrow{display:flex; gap:8px;}
+.sheet-btnrow .tbtn{flex:1; height:46px; border-radius:var(--radius-md); font-size:14px;}
 
 /* ============================================================
    TOASTS
@@ -479,6 +488,11 @@ var ICONS = {
   file: '<path d="M7 3.5h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4.2"/>',
   sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="10.5" y1="10" x2="10.5" y2="20"/>',
   logo: '<path d="M12 3c-4.2 4.2-7.4 7.6-7.4 11a7.4 7.4 0 0 0 14.8 0c0-3.4-3.2-6.8-7.4-11Z"/><path d="M9 14.5c1.4 1 2.4 2.3 2.4 4"/>',
+  wa: '<path d="M4.2 19.8l1.1-3.9A8 8 0 1 1 8.4 19l-4.2.8Z"/><path d="M9.2 8.6c.2-.5.6-.5.9-.5l.6 1.4-.6.9c.5 1 1.3 1.8 2.3 2.3l.9-.6 1.4.6c0 .4 0 .8-.5 1-.9.5-2.6.1-4-1.3s-1.8-3.1-1-3.8Z"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
+  share: '<circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="6" r="2.4"/><circle cx="17.5" cy="18" r="2.4"/><path d="m8.2 10.9 7.1-3.7M8.2 13.1l7.1 3.7"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+  restore: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v4.3h4.3"/><path d="M12 8v4.3l2.8 1.7"/>',
   save: '<path d="M5 4.5h10.8l3.7 3.7V19a.9.9 0 0 1-.9.9H5a.9.9 0 0 1-.9-.9V5.4a.9.9 0 0 1 .9-.9Z"/><path d="M8.3 4.5v4.8h6.4V4.5"/><rect x="7.6" y="13.2" width="8.8" height="5.7" rx=".7"/>'
 };
 function icon(name, cls){
@@ -813,7 +827,8 @@ function renderShell(){
     '<p>📌 <b>Kolom Nominal</b> = isi manual nilai gaji tiap item. <b>Setelah Zakat</b> & <b>Nilai Zakat</b> otomatis terhitung (2.5%).</p>' +
     '<p style="margin-top:6px;">➕ Tambah item pemasukan baru di bagian bawah tiap bulan &mdash; tidak perlu atur rumus, total terhitung otomatis.</p>' +
     '<p style="margin-top:6px;">🎨 Tap ikon kuas pada tiap baris untuk beri warna. Di tampilan tabel, tap ikon kuas pada judul kolom untuk mewarnai satu kolom penuh.</p>' +
-    '<p style="margin-top:6px;">💾 Data tersimpan otomatis di perangkat ini. Tap <b>Simpan ke Perangkat</b> di menu untuk simpan manual, atau <b>Ekspor JSON</b> untuk cadangan yang bisa dimuat ulang kapan saja.</p>';
+    '<p style="margin-top:6px;">💾 Data tersimpan otomatis di perangkat ini. Tap <b>Simpan ke Perangkat</b> di menu untuk simpan manual, atau <b>Ekspor JSON</b> untuk cadangan yang bisa dimuat ulang kapan saja.</p>' +
+    '<p style="margin-top:6px;">📲 <b>Backup aman bila HP rusak/hilang:</b> Menu → <b>Backup ke WhatsApp</b> (kirim ke nomor sendiri) atau <b>Backup ke Email</b>. Di HP baru: Menu → <b>Pulihkan dari Kode Backup</b>, tempel pesannya.</p>';
 }
 
 /* ================================================================
@@ -1214,9 +1229,17 @@ function openActionsSheet(){
   sheet.innerHTML =
     '<div class="sheet__handle"></div>' +
     '<p class="sheet__title">Menu</p>' +
-    '<p class="sheet__subtitle">Ekspor, impor, dan pengaturan lainnya.</p>' +
+    '<p class="sheet__subtitle">Backup, ekspor, impor, dan pengaturan lainnya.</p>' +
     '<div class="sheet-actions">' +
       sheetActionHtml('save-local', 'save', 'Simpan ke Perangkat', 'Simpan progres saat ini ke penyimpanan lokal browser') +
+      '<div class="sheet-divider"></div>' +
+      '<p class="sheet-group">Backup &amp; Restore (jika HP rusak / hilang)</p>' +
+      sheetActionHtml('backup-wa', 'wa', 'Backup ke WhatsApp', 'Kirim kode backup ke chat WA (mis. ke nomor sendiri)') +
+      sheetActionHtml('backup-email', 'mail', 'Backup ke Email', 'Kirim kode backup ke email Anda') +
+      (canShareFiles() ? sheetActionHtml('backup-share', 'share', 'Bagikan File Backup (.json)', 'Lampirkan file ke WA, Gmail, Drive, dll.') : '') +
+      sheetActionHtml('backup-copy', 'copy', 'Salin Kode Backup', 'Salin lalu tempel di mana saja') +
+      sheetActionHtml('restore-open', 'restore', 'Pulihkan dari Kode Backup', 'Tempel pesan backup dari WA / Email') +
+      '<div class="sheet-divider"></div>' +
       sheetActionHtml('export-excel', 'sheet', 'Ekspor ke Excel', 'Unduh sebagai file .xlsx dengan rumus & warna') +
       sheetActionHtml('export-json', 'file', 'Ekspor ke JSON', 'Simpan cadangan untuk dimuat ulang nanti') +
       sheetActionHtml('import-json', 'upload', 'Impor JSON', 'Muat data dari file cadangan .json') +
@@ -1224,6 +1247,7 @@ function openActionsSheet(){
       sheetActionHtml('reset-all', 'refresh', 'Reset Semua Data', 'Kosongkan seluruh isian tahun ini', true) +
     '</div>';
   openSheet('actions');
+  prepareBackup();
 }
 function sheetActionHtml(action, iconName, title, sub, danger){
   return '<button class="sheet-action' + (danger?' sheet-action--danger':'') + '" data-action="' + action + '">' +
@@ -1459,6 +1483,182 @@ async function exportJSON(){
     showToast((err && err.message) || 'Gagal mengunduh JSON', 'error');
   }
 }
+/* ================================================================
+   BACKUP & RESTORE via WhatsApp / Email / Share / Clipboard
+   Kode backup = "RGM1:" + gzip(JSON) dalam base64url (fallback "RGM0:" tanpa gzip)
+   ================================================================ */
+var backupCache = { code: null, at: 0 };
+
+function backupPayloadSlim(){
+  return {
+    app: APP_ID, version: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
+    meta: state.meta,
+    columnColors: state.columnColors,
+    months: state.months.map(function(m){
+      return { name: m.name, items: m.items.map(function(it){
+        var o = { jenis: it.jenis };
+        if (typeof it.nominal === 'number') o.nominal = it.nominal;
+        if (it.color) o.color = it.color;
+        return o;
+      }) };
+    })
+  };
+}
+function bytesToB64url(bytes){
+  var s = '';
+  for (var i = 0; i < bytes.length; i += 0x8000){
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64urlToBytes(str){
+  str = str.replace(/-/g,'+').replace(/_/g,'/');
+  while (str.length % 4) str += '=';
+  var bin = atob(str), out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function encodeBackup(){
+  var bytes = new TextEncoder().encode(JSON.stringify(backupPayloadSlim()));
+  if (window.CompressionStream){
+    try{
+      var stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+      var gz = new Uint8Array(await new Response(stream).arrayBuffer());
+      return 'RGM1:' + bytesToB64url(gz);
+    }catch(e){}
+  }
+  return 'RGM0:' + bytesToB64url(bytes);
+}
+async function decodeBackup(text){
+  text = (text || '').trim();
+  var m = text.match(/RGM([01]):([A-Za-z0-9_-]+)/);
+  if (m){
+    var bytes = b64urlToBytes(m[2]);
+    if (m[1] === '1'){
+      if (!window.DecompressionStream) throw new Error('Browser ini tidak mendukung kode backup terkompresi');
+      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  var start = text.indexOf('{'), end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) return JSON.parse(text.slice(start, end + 1));
+  throw new Error('Kode backup tidak ditemukan');
+}
+function prepareBackup(){
+  encodeBackup().then(function(code){ backupCache.code = code; backupCache.at = Date.now(); }).catch(function(){});
+}
+async function getBackupCode(){
+  if (backupCache.code && Date.now() - backupCache.at < 60000) return backupCache.code;
+  backupCache.code = await encodeBackup(); backupCache.at = Date.now();
+  return backupCache.code;
+}
+function backupMessage(code){
+  var tgl = new Date().toLocaleString('id-ID', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  return '💾 BACKUP REKAPITULASI GAJI\n' +
+    'Dibuat: ' + tgl + '\n' +
+    'Total kotor setahun: Rp ' + formatRupiah(grandGross(state)) + '\n\n' +
+    'Cara restore: buka aplikasi Rekap Gaji → Menu → "Pulihkan dari Kode Backup", lalu tempel seluruh pesan ini.\n\n' +
+    code;
+}
+function openExternal(url){
+  var a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function backupSyncMessage(){
+  /* pakai kode yang sudah disiapkan saat Menu dibuka agar link tidak diblokir browser */
+  return backupCache.code ? backupMessage(backupCache.code) : null;
+}
+async function backupToWhatsApp(){
+  var msg = backupSyncMessage();
+  closeSheets();
+  if (!msg) msg = backupMessage(await getBackupCode());
+  openExternal('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg));
+  showToast('Pilih chat tujuan (mis. nomor sendiri) lalu kirim', 'info');
+}
+async function backupToEmail(){
+  var msg = backupSyncMessage();
+  closeSheets();
+  if (!msg) msg = backupMessage(await getBackupCode());
+  var subject = 'Backup Rekap Gaji ' + new Date().toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' });
+  openExternal('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(msg));
+  showToast('Isi alamat email Anda lalu kirim', 'info');
+}
+function canShareFiles(){
+  try{
+    if (!navigator.canShare || !window.File) return false;
+    return navigator.canShare({ files: [ new File(['{}'], 'x.json', { type:'application/json' }) ] });
+  }catch(e){ return false; }
+}
+async function backupShareFile(){
+  closeSheets();
+  var payload = backupPayloadSlim();
+  var fname = 'backup-rekap-gaji-' + new Date().toISOString().slice(0,10) + '.json';
+  var file = new File([JSON.stringify(payload, null, 2)], fname, { type:'application/json' });
+  try{
+    await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji. Restore: Menu → Impor JSON.' });
+    showToast('File backup dibagikan', 'success');
+  }catch(err){
+    if (err && err.name === 'AbortError') return;
+    showToast('Gagal membagikan file. Coba Backup ke WhatsApp/Email.', 'error');
+  }
+}
+async function backupCopy(){
+  closeSheets();
+  try{
+    var msg = backupMessage(await getBackupCode());
+    await navigator.clipboard.writeText(msg);
+    showToast('Kode backup tersalin', 'success');
+  }catch(e){
+    openRestoreSheet(true);
+  }
+}
+function openRestoreSheet(showCodeForManualCopy){
+  var sheet = document.getElementById('actionsSheet');
+  if (showCodeForManualCopy){
+    sheet.innerHTML =
+      '<div class="sheet__handle"></div>' +
+      '<p class="sheet__title">Kode Backup</p>' +
+      '<p class="sheet__subtitle">Tekan lama pada kotak, pilih semua, lalu salin.</p>' +
+      '<textarea class="restore-box" id="backupCodeBox" readonly></textarea>' +
+      '<div class="sheet-btnrow"><button class="tbtn tbtn--ghost" data-action="close-sheet">Selesai</button></div>';
+    openSheet('actions');
+    getBackupCode().then(function(code){
+      var box = document.getElementById('backupCodeBox');
+      if (box){ box.value = backupMessage(code); box.focus(); box.select(); }
+    });
+    return;
+  }
+  sheet.innerHTML =
+    '<div class="sheet__handle"></div>' +
+    '<p class="sheet__title">Pulihkan dari Kode Backup</p>' +
+    '<p class="sheet__subtitle">Salin pesan backup dari WhatsApp / Email, lalu tempel di bawah. Data di HP ini akan diganti (masih bisa di-Undo).</p>' +
+    '<textarea class="restore-box" id="restoreBox" placeholder="Tempel pesan backup di sini… (diawali RGM1:)"></textarea>' +
+    '<div class="sheet-btnrow">' +
+      '<button class="tbtn tbtn--ghost" data-action="close-sheet">Batal</button>' +
+      '<button class="tbtn tbtn--pill" data-action="restore-do" style="justify-content:center;">' + icon('restore','icon-sm') + '<span>Pulihkan</span></button>' +
+    '</div>';
+  openSheet('actions');
+}
+async function doRestore(){
+  var box = document.getElementById('restoreBox');
+  var text = box ? box.value : '';
+  if (!text.trim()){ showToast('Tempel dulu pesan backup-nya', 'error'); return; }
+  try{
+    var parsed = await decodeBackup(text);
+    if (!parsed || !Array.isArray(parsed.months) || !parsed.months.length) throw new Error('Isi backup tidak valid');
+    state = normalizeState(parsed);
+    pushHistory();
+    persistNow();
+    renderDynamic();
+    closeSheets();
+    showToast('Data berhasil dipulihkan', 'success');
+  }catch(err){
+    showToast('Gagal memulihkan: ' + ((err && err.message) || 'kode rusak / terpotong'), 'error');
+  }
+}
+
 function openResetConfirm(){
   var sheet = document.getElementById('actionsSheet');
   sheet.innerHTML =
@@ -1554,6 +1754,12 @@ function onGlobalClick(e){
     else if (action === 'export-excel') exportExcel();
     else if (action === 'export-json') exportJSON();
     else if (action === 'import-json') triggerImport();
+    else if (action === 'backup-wa') backupToWhatsApp();
+    else if (action === 'backup-email') backupToEmail();
+    else if (action === 'backup-share') backupShareFile();
+    else if (action === 'backup-copy') backupCopy();
+    else if (action === 'restore-open') openRestoreSheet();
+    else if (action === 'restore-do') doRestore();
     else if (action === 'reset-all') openResetConfirm();
     else if (action === 'reset-confirm'){ closeSheets(); resetAll(); }
     return;
