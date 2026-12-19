@@ -13,3 +13,10 @@ desktop.ini
 *-brain-director.json
 *-remotion-props.json
 out/
+
+# Android build output
+android-rekap-gaji/.gradle/
+android-rekap-gaji/build/
+android-rekap-gaji/app/build/
+android-rekap-gaji/app/src/main/assets/index.html
+android-rekap-gaji/app/*.keystore

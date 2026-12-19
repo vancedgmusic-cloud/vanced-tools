@@ -1428,7 +1428,22 @@ try{
     window.claude.use('downloads').then(function(d){ downloadsApi = d; }).catch(function(){});
   }
 }catch(e){}
+/* Versi aplikasi Android (APK): fitur file asli lewat AndroidBridge */
+var AndroidApp = (typeof window.AndroidBridge !== 'undefined') ? window.AndroidBridge : null;
+function blobToBase64(blob){
+  return new Promise(function(resolve, reject){
+    var r = new FileReader();
+    r.onload = function(){ var s = String(r.result); resolve(s.slice(s.indexOf(',') + 1)); };
+    r.onerror = function(){ reject(new Error('Gagal membaca file')); };
+    r.readAsDataURL(blob);
+  });
+}
 async function downloadBlob(blob, filename){
+  if (AndroidApp){
+    var ok = AndroidApp.saveBase64(filename, await blobToBase64(blob), blob.type || 'application/octet-stream');
+    if (!ok) throw new Error('Gagal menyimpan file');
+    return true;
+  }
   if (downloadsApi){
     try{
       await downloadsApi.save({ filename: filename, data: blob });
@@ -1474,6 +1489,10 @@ async function exportJSON(){
     app: APP_ID, version: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
     meta: state.meta, months: state.months, columnColors: state.columnColors
   };
+  if (AndroidApp){
+    AndroidApp.saveFile(backupFileName() + '.json', JSON.stringify(payload, null, 2), 'application/json');
+    return;
+  }
   /* Di dalam frame Google Apps Script unduhan diblokir: buka halaman backup (tab baru) */
   if (isInFrame()){
     openBackupPage((backupCache.code || await getBackupCode()) );
@@ -1568,6 +1587,7 @@ function backupMessage(code){
     code;
 }
 function openExternal(url){
+  if (AndroidApp){ AndroidApp.openUrl(url); return; }
   var a = document.createElement('a');
   a.href = url; a.target = '_blank'; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
@@ -1617,6 +1637,11 @@ async function backupShareFile(){
   /* Satu ketuk: langsung buka menu Bagikan HP (WA, Gmail, Drive, …).
      Chrome Android menolak file .json, jadi isi JSON dikirim sebagai .txt — tetap bisa diimpor. */
   var json = JSON.stringify(backupPayloadSlim(), null, 2);
+  /* Aplikasi Android: bagikan file .json asli lewat menu Bagikan Android */
+  if (AndroidApp){
+    AndroidApp.shareFile(backupFileName() + '.json', json, 'application/json');
+    return;
+  }
   var file = new File([json], backupFileName() + '.txt', { type:'text/plain' });
   if (canShareTxt()){
     try{
