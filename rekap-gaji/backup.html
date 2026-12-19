@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1A6F3C">
+<title>File Backup — Rekapitulasi Gaji</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6FAF7;--card:#fff;--ink:#16241B;--soft:#5B6A60;--line:#E1EBE3;--brand:#1A6F3C;--brand2:#27AE60;--tint:#EAF9F0;--red:#C0392B;--redbg:#FCEAE8}
+@media (prefers-color-scheme:dark){:root{--bg:#0D1712;--card:#152119;--ink:#E7F3EC;--soft:#94AA9D;--line:#233428;--brand:#1E5C38;--brand2:#2C8A54;--tint:#17301F;--red:#EE9187;--redbg:#301715}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;min-height:100dvh}
+header{background:linear-gradient(165deg,var(--brand),var(--brand2));color:#fff;padding:22px 18px 20px}
+header p{margin:0;font-size:12px;font-weight:600;opacity:.85}
+header h1{margin:4px 0 0;font-size:22px;font-weight:800;line-height:1.2}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum div{background:var(--tint);border-radius:12px;padding:10px 12px}
+.sum span{display:block;font-size:12px;color:var(--soft);font-weight:600}
+.sum b{font-size:17px}
+button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:16px;cursor:pointer;text-decoration:none;margin-top:10px}
+.primary{background:var(--brand);color:#fff}
+.ghost{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+button:active{transform:scale(.98)}
+button:focus-visible,a.btn:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
+ol{margin:6px 0 0;padding-left:20px;color:var(--soft);font-size:14.5px}
+ol li{margin:4px 0}
+.err{background:var(--redbg);color:var(--red);border-color:transparent;font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+h2{font-size:15px;margin:0 0 4px}
+.muted{color:var(--soft);font-size:13.5px;margin:6px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <p>Rekapitulasi Gaji · Mobile</p>
+  <h1>Simpan File Backup</h1>
+</header>
+<main>
+  <div class="card err" id="errBox" hidden>Data backup tidak ditemukan. Kembali ke aplikasi, lalu buka Menu → Kirim / Simpan File Backup.</div>
+
+  <div id="okBox" hidden>
+    <div class="card">
+      <h2>Isi backup</h2>
+      <div class="sum">
+        <div><span>Total kotor setahun</span><b id="sGross">–</b></div>
+        <div><span>Bulan terisi</span><b id="sMonths">–</b></div>
+      </div>
+      <p class="muted" id="sFile"></p>
+    </div>
+
+    <div class="card">
+      <h2>Kirim ke WhatsApp, Email, atau Drive</h2>
+      <button class="primary" id="shareBtn" type="button">Bagikan File Backup</button>
+      <button class="ghost" id="dlBtn" type="button">Unduh File ke HP</button>
+      <p class="muted" id="shareNote">Tekan <b>Bagikan File Backup</b>, lalu pilih WhatsApp (kirim ke nomor sendiri), Gmail, atau Google Drive.</p>
+    </div>
+
+    <div class="card">
+      <h2>Cara memulihkan di HP baru</h2>
+      <ol>
+        <li>Simpan / unduh file backup dari WA, Email, atau Drive.</li>
+        <li>Buka aplikasi Rekap Gaji → <b>Menu</b> → <b>Impor File Backup</b>.</li>
+        <li>Pilih file backup tadi. Data langsung kembali.</li>
+      </ol>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let payload = null, fileName = '', jsonText = '';
+
+  function toast(msg){
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+  function b64urlToBytes(str){
+    str = str.replace(/-/g,'+').replace(/_/g,'/');
+    while (str.length % 4) str += '=';
+    const bin = atob(str), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function decode(code){
+    const m = code.match(/RGM([01]):([A-Za-z0-9_-]+)/);
+    if (!m) throw new Error('kode tidak valid');
+    let bytes = b64urlToBytes(m[2]);
+    if (m[1] === '1'){
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const rupiah = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n || 0));
+
+  function makeFile(ext, type){
+    return new File([jsonText], fileName + '.' + ext, { type });
+  }
+  function canShare(file){
+    try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch(e){ return false; }
+  }
+
+  async function share(){
+    // .txt dipakai karena Chrome Android menolak membagikan file .json
+    const file = makeFile('txt', 'text/plain');
+    if (!canShare(file)){ download(); toast('HP ini belum mendukung Bagikan. File diunduh — kirim dari folder Download.'); return; }
+    try{
+      await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji. Pulihkan: Menu → Impor File Backup.' });
+      toast('File backup terkirim');
+    }catch(err){
+      if (err && err.name === 'AbortError') return;
+      download();
+      toast('Bagikan gagal. File diunduh — kirim dari folder Download.');
+    }
+  }
+  function download(){
+    const url = URL.createObjectURL(new Blob([jsonText], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('File tersimpan di folder Download');
+  }
+
+  async function init(){
+    const code = decodeURIComponent((location.hash || '').slice(1));
+    try{
+      payload = await decode(code);
+      if (!payload || !Array.isArray(payload.months)) throw new Error('isi tidak valid');
+    }catch(e){
+      $('errBox').hidden = false; return;
+    }
+    // hapus data dari alamat halaman agar tidak tersimpan di riwayat
+    try{ history.replaceState(null, '', location.pathname); }catch(e){}
+
+    payload.exportedAt = payload.exportedAt || new Date().toISOString();
+    jsonText = JSON.stringify(payload, null, 2);
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    fileName = 'backup-rekap-gaji-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+
+    let gross = 0, filled = 0;
+    payload.months.forEach(m => {
+      const s = (m.items || []).reduce((t, it) => t + (typeof it.nominal === 'number' ? it.nominal : 0), 0);
+      gross += s; if (s > 0) filled++;
+    });
+    $('sGross').textContent = rupiah(gross);
+    $('sMonths').textContent = filled + ' dari 12';
+    $('sFile').textContent = 'Nama file: ' + fileName;
+
+    if (!canShare(makeFile('txt', 'text/plain'))){
+      $('shareBtn').hidden = true;
+      $('dlBtn').className = 'primary';
+      $('shareNote').innerHTML = 'Tekan <b>Unduh File ke HP</b>, lalu buka WhatsApp / Gmail / Drive dan lampirkan file dari folder <b>Download</b>.';
+    }
+    $('okBox').hidden = false;
+  }
+
+  $('shareBtn').addEventListener('click', share);
+  $('dlBtn').addEventListener('click', download);
+  init();
+}
+</script>
+</body>
+</html>

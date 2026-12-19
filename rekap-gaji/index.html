@@ -429,7 +429,7 @@ tfoot td{background:var(--brand-fill); color:var(--brand-fill-ink); font-weight:
 
 <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-<input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
+<input type="file" id="jsonFileInput" accept=".json,.txt,application/json,text/plain" style="display:none;">
 
 <script>
 'use strict';
@@ -828,7 +828,7 @@ function renderShell(){
     '<p style="margin-top:6px;">➕ Tambah item pemasukan baru di bagian bawah tiap bulan &mdash; tidak perlu atur rumus, total terhitung otomatis.</p>' +
     '<p style="margin-top:6px;">🎨 Tap ikon kuas pada tiap baris untuk beri warna. Di tampilan tabel, tap ikon kuas pada judul kolom untuk mewarnai satu kolom penuh.</p>' +
     '<p style="margin-top:6px;">💾 Data tersimpan otomatis di perangkat ini. Tap <b>Simpan ke Perangkat</b> di menu untuk simpan manual, atau <b>Ekspor JSON</b> untuk cadangan yang bisa dimuat ulang kapan saja.</p>' +
-    '<p style="margin-top:6px;">📲 <b>Backup aman bila HP rusak/hilang:</b> Menu → <b>Backup ke WhatsApp</b> (kirim ke nomor sendiri) atau <b>Backup ke Email</b>. Di HP baru: Menu → <b>Pulihkan dari Kode Backup</b>, tempel pesannya.</p>';
+    '<p style="margin-top:6px;">📲 <b>Backup aman bila HP rusak/hilang:</b> Menu → <b>Kirim / Simpan File Backup</b>, lalu kirim filenya ke WhatsApp (nomor sendiri), Email, atau Google Drive. Di HP baru: Menu → <b>Impor File Backup</b>, pilih file tersebut.</p>';
 }
 
 /* ================================================================
@@ -1234,15 +1234,14 @@ function openActionsSheet(){
       sheetActionHtml('save-local', 'save', 'Simpan ke Perangkat', 'Simpan progres saat ini ke penyimpanan lokal browser') +
       '<div class="sheet-divider"></div>' +
       '<p class="sheet-group">Backup &amp; Restore (jika HP rusak / hilang)</p>' +
-      sheetActionHtml('backup-wa', 'wa', 'Backup ke WhatsApp', 'Kirim kode backup ke chat WA (mis. ke nomor sendiri)') +
-      sheetActionHtml('backup-email', 'mail', 'Backup ke Email', 'Kirim kode backup ke email Anda') +
-      (canShareFiles() ? sheetActionHtml('backup-share', 'share', 'Bagikan File Backup (.json)', 'Lampirkan file ke WA, Gmail, Drive, dll.') : '') +
+      sheetActionHtml('backup-share', 'share', 'Kirim / Simpan File Backup', 'File ke WhatsApp, Email, atau Google Drive') +
+      sheetActionHtml('import-json', 'upload', 'Impor File Backup', 'Pulihkan data dari file backup (.json / .txt)') +
+      sheetActionHtml('backup-wa', 'wa', 'Backup Teks ke WhatsApp', 'Kirim kode backup sebagai pesan teks') +
+      sheetActionHtml('backup-email', 'mail', 'Backup Teks ke Email', 'Kirim kode backup sebagai isi email') +
       sheetActionHtml('backup-copy', 'copy', 'Salin Kode Backup', 'Salin lalu tempel di mana saja') +
-      sheetActionHtml('restore-open', 'restore', 'Pulihkan dari Kode Backup', 'Tempel pesan backup dari WA / Email') +
+      sheetActionHtml('restore-open', 'restore', 'Pulihkan dari Kode Backup', 'Tempel pesan backup teks dari WA / Email') +
       '<div class="sheet-divider"></div>' +
       sheetActionHtml('export-excel', 'sheet', 'Ekspor ke Excel', 'Unduh sebagai file .xlsx dengan rumus & warna') +
-      sheetActionHtml('export-json', 'file', 'Ekspor ke JSON', 'Simpan cadangan untuk dimuat ulang nanti') +
-      sheetActionHtml('import-json', 'upload', 'Impor JSON', 'Muat data dari file cadangan .json') +
       '<div class="sheet-divider"></div>' +
       sheetActionHtml('reset-all', 'refresh', 'Reset Semua Data', 'Kosongkan seluruh isian tahun ini', true) +
     '</div>';
@@ -1585,23 +1584,52 @@ async function backupToEmail(){
   openExternal('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(msg));
   showToast('Isi alamat email Anda lalu kirim', 'info');
 }
-function canShareFiles(){
+/* Halaman pembantu di luar frame Google Apps Script: di sana tombol Bagikan & Unduh HP berfungsi.
+   Data dikirim lewat #hash (tidak pernah terkirim ke server). */
+var BACKUP_PAGE_URL = 'https://vancedgmusic-cloud.github.io/vanced-tools/rekap-gaji/backup.html';
+function isInFrame(){
+  try{ return window.top !== window.self; }catch(e){ return true; }
+}
+function backupFileName(){
+  var d = new Date(), p = function(n){ return String(n).padStart(2,'0'); };
+  return 'backup-rekap-gaji-' + d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+}
+function canShareTxt(){
   try{
     if (!navigator.canShare || !window.File) return false;
-    return navigator.canShare({ files: [ new File(['{}'], 'x.json', { type:'application/json' }) ] });
+    /* .txt — Chrome Android menolak berbagi file .json */
+    return navigator.canShare({ files: [ new File(['{}'], 'x.txt', { type:'text/plain' }) ] });
   }catch(e){ return false; }
 }
+function openBackupPage(code){
+  openExternal(BACKUP_PAGE_URL + '#' + code);
+}
 async function backupShareFile(){
+  var cached = backupCache.code;
   closeSheets();
-  var payload = backupPayloadSlim();
-  var fname = 'backup-rekap-gaji-' + new Date().toISOString().slice(0,10) + '.json';
-  var file = new File([JSON.stringify(payload, null, 2)], fname, { type:'application/json' });
+  /* Di dalam frame (versi Apps Script): buka halaman pembantu di tab baru */
+  if (isInFrame()){
+    openBackupPage(cached || await getBackupCode());
+    showToast('Halaman backup dibuka di tab baru', 'info');
+    return;
+  }
+  var json = JSON.stringify(backupPayloadSlim(), null, 2);
+  if (canShareTxt()){
+    var file = new File([json], backupFileName() + '.txt', { type:'text/plain' });
+    try{
+      await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji. Pulihkan: Menu → Impor File Backup.' });
+      showToast('File backup terkirim', 'success');
+      return;
+    }catch(err){
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  /* HP/browser tanpa fitur Bagikan: unduh file, lalu kirim manual */
   try{
-    await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji. Restore: Menu → Impor JSON.' });
-    showToast('File backup dibagikan', 'success');
-  }catch(err){
-    if (err && err.name === 'AbortError') return;
-    showToast('Gagal membagikan file. Coba Backup ke WhatsApp/Email.', 'error');
+    await downloadBlob(new Blob([json], { type:'application/json' }), backupFileName() + '.json');
+    showToast('File diunduh — kirim dari folder Download ke WA/Email/Drive', 'success');
+  }catch(e){
+    openBackupPage(await getBackupCode());
   }
 }
 async function backupCopy(){
@@ -1680,16 +1708,17 @@ function handleImportFile(e){
   e.target.value = '';
   if (!file) return;
   var reader = new FileReader();
-  reader.onload = function(ev){
+  reader.onload = async function(ev){
     try{
-      var parsed = JSON.parse(ev.target.result);
+      var parsed = await decodeBackup(String(ev.target.result || ''));
       if (!parsed || !Array.isArray(parsed.months) || !parsed.months.length){
         throw new Error('Format file tidak dikenali');
       }
-      var normalized = normalizeState(parsed);
-      replaceState(normalized);
+      state = normalizeState(parsed);
+      pushHistory();
+      persistNow();
       renderDynamic();
-      showToast('Data berhasil dimuat dari JSON', 'success');
+      showToast('Data berhasil dipulihkan dari file backup', 'success');
     }catch(err){
       showToast('Gagal memuat file: ' + ((err && err.message) || 'format tidak valid'), 'error');
     }
