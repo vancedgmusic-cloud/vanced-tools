@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1A6F3C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Rekapitulasi Gaji Tahunan — versi mobile dengan kalkulasi zakat otomatis, mode kartu &amp; tabel, undo/redo, warna sel, ekspor Excel &amp; JSON.">
+<title>Rekapitulasi Gaji — Mobile</title>
+<meta name="claude:search" content="Aplikasi rekap gaji tahunan per bulan dengan potongan zakat 2,5% otomatis. Pengguna mengisi nominal tiap jenis penghasilan, melihat total kotor, zakat dan gaji bersih setahun, dalam tampilan kartu atau tabel. Tema hijau, mode gelap, undo/redo, warna baris, ekspor Excel dan JSON. Mirip spreadsheet payroll atau kalkulator zakat penghasilan."><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root{
+  color-scheme: light;
+  --bg:#F6FAF7; --surface:#FFFFFF; --surface-alt:#F2F5F2; --surface-sunken:#EDF4EE;
+  --ink:#16241B; --ink-soft:#5B6A60; --ink-faint:#93A39A; --border:#E1EBE3; --border-strong:#CFDED2;
+
+  --brand-fill:#1A6F3C; --brand-fill-ink:#FFFFFF;
+  --brand-mid:#27AE60; --brand-mid-ink:#FFFFFF;
+  --brand-soft:#EAF9F0; --brand-soft-ink:#146B39;
+  --brand-line:#2FA968;
+
+  --input-bg:#FFFBE0; --input-border:#EDD98A; --input-ink:#6B5710;
+  --blue:#2980B9; --blue-bg:#E6F2FA; --blue-ink:#1C5D82;
+  --red:#C0392B; --red-bg:#FCEAE8; --red-ink:#96281D;
+
+  --shadow-sm:0 1px 2px rgba(20,60,35,.07), 0 1px 1px rgba(20,60,35,.05);
+  --shadow-md:0 8px 20px rgba(20,60,35,.10), 0 2px 6px rgba(20,60,35,.05);
+  --shadow-lg:0 20px 46px rgba(15,40,25,.20), 0 6px 16px rgba(15,40,25,.10);
+
+  --radius-sm:10px; --radius-md:14px; --radius-lg:20px; --radius-pill:999px;
+  --font-ui:'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-accent:'Cormorant Garamond', Georgia, serif;
+  --header-h:60px;
+}
+[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0D1712; --surface:#152119; --surface-alt:#1B2921; --surface-sunken:#0F1913;
+  --ink:#E7F3EC; --ink-soft:#94AA9D; --ink-faint:#5C7267; --border:#233428; --border-strong:#324736;
+
+  --brand-fill:#1E5C38; --brand-fill-ink:#EDFBF2;
+  --brand-mid:#2C8A54; --brand-mid-ink:#F3FFF7;
+  --brand-soft:#17301F; --brand-soft-ink:#78E3A6;
+  --brand-line:#3FC17A;
+
+  --input-bg:#2B2610; --input-border:#4A4020; --input-ink:#F2DD8C;
+  --blue:#6FB6EC; --blue-bg:#142A3A; --blue-ink:#A9D8F7;
+  --red:#EE9187; --red-bg:#301715; --red-ink:#F4B3AB;
+
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.25);
+  --shadow-md:0 8px 20px rgba(0,0,0,.40), 0 2px 6px rgba(0,0,0,.25);
+  --shadow-lg:0 24px 50px rgba(0,0,0,.55), 0 8px 18px rgba(0,0,0,.35);
+}
+
+/* ============================================================
+   RESET / BASE
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--font-ui);
+  font-size:15.5px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  min-height:100dvh; transition:background .25s ease, color .25s ease;
+}
+h1,h2,h3,p{margin:0;}
+button{font-family:inherit;}
+input{font-family:inherit;}
+button,input{color:inherit;}
+::selection{background:var(--brand-line); color:#fff;}
+.tabular{font-variant-numeric:tabular-nums;}
+
+button{
+  -webkit-tap-highlight-color:transparent; cursor:pointer; touch-action:manipulation;
+}
+button:active{transform:scale(.96);}
+button:disabled{opacity:.4; cursor:not-allowed; transform:none;}
+input:focus-visible,button:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--brand-line); outline-offset:2px;
+}
+svg{display:block;}
+.icon{width:19px;height:19px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+.icon-sm{width:15px;height:15px;}
+.icon-lg{width:23px;height:23px;}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important; transition-duration:.001ms !important;}
+}
+
+/* ============================================================
+   LAYOUT SHELL
+   ============================================================ */
+.shell{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative;}
+
+/* ---------- Header ---------- */
+.app-header{
+  padding:18px 16px 14px; background:linear-gradient(165deg, var(--brand-fill), var(--brand-mid));
+  color:var(--brand-fill-ink); position:relative; overflow:hidden;
+}
+.app-header::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 12% -10%, rgba(255,255,255,.18), transparent 55%);
+}
+.app-header__row{display:flex;align-items:flex-start;gap:10px;position:relative;z-index:1;}
+.app-header__titlewrap{flex:1;min-width:0;}
+.app-header__eyebrow{
+  font-size:11px; letter-spacing:.09em; text-transform:uppercase; font-weight:600;
+  opacity:.78; margin:0 0 3px;
+}
+.app-title{
+  font-family:var(--font-ui); font-weight:800; font-size:19px; letter-spacing:-.01em;
+  background:transparent; border:none; color:inherit; width:100%; padding:2px 0;
+  border-bottom:1.5px dashed transparent;
+}
+.app-title:focus{border-bottom-color:rgba(255,255,255,.55); outline:none;}
+.app-title::placeholder{color:rgba(255,255,255,.6);}
+.app-header__subtitle{
+  margin-top:5px; font-size:12.5px; opacity:.92; line-height:1.45; position:relative; z-index:1;
+}
+.app-header__iconbtn{
+  width:38px;height:38px;border-radius:var(--radius-pill);border:1px solid rgba(255,255,255,.28);
+  background:rgba(255,255,255,.14); color:#fff; display:flex;align-items:center;justify-content:center;
+  flex-shrink:0; transition:background .15s ease;
+}
+.app-header__iconbtn:hover{background:rgba(255,255,255,.24);}
+
+/* ---------- Summary cards ---------- */
+.summary{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(148px,1fr)); gap:10px;
+  padding:14px 16px 4px;
+}
+.summary__card{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md);
+  padding:12px 13px; box-shadow:var(--shadow-sm); position:relative; overflow:hidden;
+}
+.summary__card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent-c);}
+.summary__label{font-size:11px; color:var(--ink-soft); font-weight:600; letter-spacing:.02em; display:flex; align-items:center; gap:5px;}
+.summary__value{font-size:18px; font-weight:800; margin-top:5px; letter-spacing:-.01em; color:var(--accent-c);}
+.summary__card--gross{--accent-c:var(--blue);}
+.summary__card--zakat{--accent-c:var(--red);}
+.summary__card--net{--accent-c:var(--brand-fill);}
+[data-theme="dark"] .summary__card--net{--accent-c:var(--brand-soft-ink);}
+
+/* ---------- Toolbar ---------- */
+.toolbar{
+  position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:8px;
+  padding:9px 12px; background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.toolbar__group{display:flex; align-items:center; gap:4px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-pill); padding:3px;}
+.tbtn{
+  width:34px;height:34px;border-radius:var(--radius-pill);border:none;background:transparent;color:var(--ink);
+  display:flex;align-items:center;justify-content:center; transition:background .15s ease, color .15s ease;
+}
+.tbtn:hover:not(:disabled){background:var(--surface-alt);}
+.tbtn--active{background:var(--brand-soft); color:var(--brand-soft-ink);}
+.toolbar__spacer{flex:1;}
+.tbtn--pill{
+  width:auto; padding:0 13px; gap:6px; font-size:13px; font-weight:700; height:36px;
+  background:var(--brand-fill); color:var(--brand-fill-ink); border-radius:var(--radius-pill);
+}
+.tbtn--pill:hover:not(:disabled){filter:brightness(1.08);}
+.tbtn--ghost{background:var(--surface); border:1px solid var(--border);}
+
+/* ---------- Main / month list ---------- */
+.main{flex:1; padding:12px 12px 28px;}
+.section-label{
+  font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-faint);
+  margin:14px 4px 8px; display:flex; align-items:center; gap:6px;
+}
+.section-label:first-child{margin-top:2px;}
+
+.month-list{display:flex; flex-direction:column; gap:10px;}
+.month{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
+  overflow:hidden; box-shadow:var(--shadow-sm); transition:box-shadow .2s ease;
+}
+.month--current{border-color:var(--brand-line);}
+.month__header{
+  width:100%; display:flex; align-items:center; gap:11px; padding:13px 14px; background:none; border:none;
+  text-align:left; color:inherit;
+}
+.month__dot{
+  width:9px;height:9px;border-radius:50%;background:var(--border-strong); flex-shrink:0;
+}
+.month__dot--filled{background:var(--brand-line);}
+.month__info{flex:1; min-width:0;}
+.month__name{font-weight:700; font-size:15px; display:flex; align-items:center; gap:7px;}
+.month__badge{
+  font-size:10px; font-weight:700; padding:1px 7px; border-radius:var(--radius-pill);
+  background:var(--brand-soft); color:var(--brand-soft-ink);
+}
+.month__meta{font-size:12.5px; color:var(--ink-soft); margin-top:2px;}
+.month__meta b{color:var(--ink); font-weight:700;}
+.month__chevron{color:var(--ink-faint); transition:transform .22s cubic-bezier(.4,0,.2,1); flex-shrink:0;}
+.month--open .month__chevron{transform:rotate(180deg);}
+
+.month__collapse{display:grid; grid-template-rows:0fr; transition:grid-template-rows .28s cubic-bezier(.4,0,.2,1);}
+.month--open .month__collapse{grid-template-rows:1fr;}
+.month__collapse-inner{overflow:hidden;}
+.month__body{padding:0 12px 14px; display:flex; flex-direction:column; gap:9px;}
+
+/* ---------- Item card ---------- */
+.item-card{
+  border-radius:var(--radius-md); border:1px solid var(--border); background:var(--surface-alt);
+  padding:11px 12px; position:relative;
+}
+.item-card[data-colored="1"]{
+  background:color-mix(in srgb, var(--item-color, transparent) 24%, var(--surface-alt));
+  border-color:color-mix(in srgb, var(--item-color, var(--border)) 60%, var(--border));
+}
+.item-card__top{display:flex; align-items:center; gap:6px; margin-bottom:9px;}
+.item-jenis-input{
+  flex:1; min-width:0; border:none; background:transparent; font-weight:700; font-size:14px;
+  padding:5px 6px; border-radius:8px; color:var(--ink);
+}
+.item-jenis-input:focus{background:var(--surface); box-shadow:0 0 0 1.5px var(--brand-line);}
+.item-card__actions{display:flex; align-items:center; gap:2px; flex-shrink:0;}
+.icbtn{
+  width:30px;height:30px;border-radius:9px;border:none;background:transparent;color:var(--ink-faint);
+  display:flex;align-items:center;justify-content:center;
+}
+.icbtn:hover:not(:disabled){background:var(--surface); color:var(--ink-soft);}
+.icbtn--danger:hover:not(:disabled){color:var(--red); background:var(--red-bg);}
+.icbtn--paint[data-colored="1"]{color:var(--item-color);}
+
+.field{margin-bottom:7px;}
+.field:last-child{margin-bottom:0;}
+.field__label{font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-faint); margin-bottom:3px; display:block;}
+.field__input-wrap{position:relative;}
+.field__prefix{position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:14px; color:var(--input-ink); font-weight:700; opacity:.75; pointer-events:none;}
+.nominal-input{
+  width:100%; border:1.5px solid var(--input-border); background:var(--input-bg); color:var(--input-ink);
+  border-radius:10px; padding:9px 11px 9px 30px; font-size:15.5px; font-weight:700; font-family:var(--font-ui);
+}
+.nominal-input:focus{border-color:var(--brand-line);}
+.nominal-input::placeholder{color:var(--input-ink); opacity:.42; font-weight:500;}
+.zakat-readout{
+  display:flex; align-items:center; justify-content:space-between; padding:7px 10px;
+  background:var(--brand-soft); border-radius:9px; font-size:12.5px; color:var(--brand-soft-ink); font-weight:600;
+}
+.zakat-readout + .zakat-readout{margin-top:6px;}
+.zakat-readout__val{font-weight:800; font-size:13.5px;}
+.zakat-readout--empty{opacity:.5;}
+.zakat-readout--deduct{background:var(--red-bg); color:var(--red-ink);}
+
+.month__add-row{
+  display:flex; align-items:center; justify-content:center; gap:6px; width:100%;
+  padding:10px; border-radius:var(--radius-md); border:1.5px dashed var(--border-strong);
+  background:transparent; color:var(--ink-soft); font-weight:700; font-size:13px; margin-top:2px;
+}
+.month__add-row:hover{background:var(--surface-alt); border-color:var(--brand-line); color:var(--brand-soft-ink);}
+
+.month__footer{
+  margin-top:4px; padding:11px 13px; border-radius:var(--radius-md);
+  background:linear-gradient(135deg, var(--brand-soft), color-mix(in srgb, var(--brand-soft) 60%, var(--surface)));
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+.month__footer-label{font-size:12px; font-weight:700; color:var(--brand-soft-ink);}
+.month__footer-figs{text-align:right;}
+.month__footer-net{font-size:16px; font-weight:800; color:var(--brand-soft-ink);}
+.month__footer-zakat{font-size:11px; color:var(--brand-soft-ink); opacity:.75; margin-top:1px;}
+
+/* ============================================================
+   TABLE VIEW
+   ============================================================ */
+.table-wrap{
+  overflow-x:auto; border-radius:var(--radius-lg); border:1px solid var(--border); background:var(--surface);
+  box-shadow:var(--shadow-sm); -webkit-overflow-scrolling:touch;
+}
+table.data-table{border-collapse:collapse; width:100%; min-width:660px; font-size:13px;}
+.data-table thead th{
+  position:sticky; top:0; z-index:2; background:var(--brand-mid); color:var(--brand-mid-ink);
+  font-weight:700; font-size:11.5px; text-transform:uppercase; letter-spacing:.03em;
+  padding:10px 8px; text-align:left; white-space:nowrap;
+}
+.data-table thead th .th-row{display:flex; align-items:center; gap:5px;}
+.th-paint{
+  width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);
+  color:inherit; display:flex;align-items:center;justify-content:center; flex-shrink:0;
+}
+.th-paint[data-colored="1"]{background:var(--col-color); border-color:transparent;}
+.data-table tbody td{
+  padding:7px 8px; border-bottom:1px solid var(--border); vertical-align:middle;
+}
+.data-table tbody tr:last-child td{border-bottom:none;}
+.data-table tbody tr:hover td{background:var(--surface-alt);}
+td.cell-bulan{font-weight:700; background:var(--brand-soft); color:var(--brand-soft-ink); white-space:nowrap; vertical-align:top;}
+td.cell-colored{background:color-mix(in srgb, var(--cell-color, transparent) 30%, var(--surface));}
+.td-input{
+  border:none; background:transparent; width:100%; font-family:inherit; font-size:12.5px; color:var(--ink);
+  padding:5px 6px; border-radius:6px;
+}
+.td-input:focus{background:var(--surface); box-shadow:0 0 0 1.5px var(--brand-line);}
+.td-nominal{background:var(--input-bg); color:var(--input-ink); font-weight:700; border-radius:7px; min-width:108px;}
+.td-nominal:focus{box-shadow:0 0 0 1.5px var(--brand-line);}
+.td-readonly{color:var(--brand-soft-ink); font-weight:600; white-space:nowrap;}
+.td-readonly--deduct{color:var(--red-ink); font-weight:600; white-space:nowrap;}
+.td-actions{display:flex; align-items:center; gap:1px; white-space:nowrap;}
+.row-total td{background:var(--brand-soft); font-weight:800; color:var(--brand-soft-ink);}
+.row-spacer td{height:6px; padding:0; background:var(--surface-sunken); border-bottom:none;}
+tfoot td{background:var(--brand-fill); color:var(--brand-fill-ink); font-weight:800; padding:11px 8px;}
+
+/* ============================================================
+   BOTTOM SHEETS
+   ============================================================ */
+.sheet-backdrop{
+  position:fixed; inset:0; background:rgba(8,16,11,.46); z-index:90; opacity:0; pointer-events:none;
+  transition:opacity .22s ease; backdrop-filter:blur(1px);
+}
+.sheet-backdrop--open{opacity:1; pointer-events:auto;}
+.sheet{
+  position:fixed; left:0; right:0; bottom:0; z-index:91; background:var(--surface);
+  border-radius:22px 22px 0 0; box-shadow:var(--shadow-lg); max-width:720px; margin:0 auto;
+  padding:8px 18px calc(18px + env(safe-area-inset-bottom)); transform:translateY(102%);
+  transition:transform .28s cubic-bezier(.32,.72,0,1); max-height:82dvh; overflow-y:auto;
+}
+.sheet--open{transform:translateY(0);}
+.sheet__handle{width:38px; height:4px; border-radius:2px; background:var(--border-strong); margin:6px auto 14px;}
+.sheet__title{font-size:15px; font-weight:800; margin-bottom:3px;}
+.sheet__subtitle{font-size:12.5px; color:var(--ink-soft); margin-bottom:14px;}
+
+.swatch-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:14px;}
+.swatch{
+  aspect-ratio:1; border-radius:14px; border:2px solid transparent; display:flex; align-items:center; justify-content:center;
+  position:relative; background:var(--sw-color); box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);
+}
+.swatch[data-active="1"]{border-color:var(--ink); box-shadow:0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink);}
+.swatch--none{background:var(--surface-alt); border:1.5px dashed var(--border-strong);}
+.swatch--custom{background:conic-gradient(from 180deg,#F87171,#FACC15,#4ADE80,#38BDF8,#A78BFA,#F87171);}
+.swatch__check{color:#fff; filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
+
+.sheet-actions{display:flex; flex-direction:column; gap:6px; margin-top:2px;}
+.sheet-action{
+  display:flex; align-items:center; gap:12px; width:100%; padding:13px 12px; border:none; background:none;
+  border-radius:var(--radius-md); text-align:left; color:var(--ink); font-size:14.5px; font-weight:600;
+}
+.sheet-action:hover{background:var(--surface-alt);}
+.sheet-action__icon{
+  width:36px;height:36px; border-radius:11px; background:var(--brand-soft); color:var(--brand-soft-ink);
+  display:flex;align-items:center;justify-content:center; flex-shrink:0;
+}
+.sheet-action--danger .sheet-action__icon{background:var(--red-bg); color:var(--red);}
+.sheet-action__sub{font-size:11.5px; font-weight:500; color:var(--ink-soft); margin-top:1px;}
+.sheet-action__text{flex:1;}
+.sheet-divider{height:1px; background:var(--border); margin:8px 0;}
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+.toast-container{
+  position:fixed; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:120;
+  display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; padding:0 16px;
+}
+.toast{
+  display:flex; align-items:center; gap:9px; background:var(--ink); color:var(--bg);
+  padding:11px 16px; border-radius:var(--radius-pill); font-size:13.5px; font-weight:600;
+  box-shadow:var(--shadow-lg); max-width:420px; animation:toast-in .25s cubic-bezier(.32,.72,0,1);
+}
+[data-theme="dark"] .toast{background:var(--surface); color:var(--ink); border:1px solid var(--border-strong);}
+.toast--success .toast__dot{background:#34D399;}
+.toast--error .toast__dot{background:#F87171;}
+.toast--info .toast__dot{background:#60A5FA;}
+.toast__dot{width:7px;height:7px;border-radius:50%; flex-shrink:0;}
+.toast--leaving{animation:toast-out .2s ease forwards;}
+@keyframes toast-in{from{opacity:0; transform:translateY(10px) scale(.96);} to{opacity:1; transform:none;}}
+@keyframes toast-out{to{opacity:0; transform:translateY(6px) scale(.96);}}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+.app-footer{padding:8px 16px 26px; text-align:center;}
+.info-toggle{
+  display:inline-flex; align-items:center; gap:6px; margin:10px auto 0; padding:8px 14px;
+  border-radius:var(--radius-pill); border:1px solid var(--border); background:var(--surface); color:var(--ink-soft);
+  font-size:12.5px; font-weight:600;
+}
+.info-panel{
+  max-width:520px; margin:10px auto 0; padding:13px 15px; background:var(--surface-alt); border-radius:var(--radius-md);
+  text-align:left; font-size:12.5px; color:var(--ink-soft); line-height:1.6; display:none;
+}
+.info-panel--open{display:block;}
+.info-panel b{color:var(--ink);}
+.autosave-line{font-size:11.5px; color:var(--ink-faint); margin-top:16px; display:flex; align-items:center; justify-content:center; gap:5px;}
+.credit-line{font-family:var(--font-accent); font-style:italic; font-size:14px; color:var(--ink-faint); margin-top:5px; letter-spacing:.01em;}
+.credit-line b{font-weight:600; color:var(--ink-soft);}
+
+.empty-month{padding:18px 12px; text-align:center; color:var(--ink-faint); font-size:13px;}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (min-width:560px){
+  .app-title{font-size:21px;}
+  .swatch-grid{grid-template-columns:repeat(6,1fr);}
+  .sheet{border-radius:22px; left:50%; right:auto; bottom:auto; top:50%; transform:translate(-50%,-46%) scale(.96); opacity:0; max-width:420px; transition:transform .22s ease, opacity .22s ease;}
+  .sheet--open{transform:translate(-50%,-50%) scale(1); opacity:1;}
+}
+@media (max-width:380px){
+  .summary{grid-template-columns:1fr 1fr;}
+  .summary__card--net{grid-column:1 / -1;}
+}
+</style>
+</head>
+<body data-theme="light">
+
+<noscript>
+  <div style="padding:2rem;font-family:sans-serif;max-width:480px;margin:0 auto;text-align:center;">
+    Aplikasi ini butuh JavaScript aktif untuk berjalan. Mohon aktifkan JavaScript di browser Anda.
+  </div>
+</noscript>
+
+<div id="app" style="display:none;"></div>
+
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
+
+<script>
+'use strict';
+/* ================================================================
+   REKAPITULASI GAJI — MOBILE
+   Single-file app: state, undo/redo, warna sel, ekspor Excel/JSON.
+   by Hanno
+   ================================================================ */
+
+/* ---------------- CONSTANTS ---------------- */
+var MONTH_NAMES = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+var STORAGE_KEY = 'rekap_gaji_mobile_state_v1';
+var MAX_HISTORY = 80;
+var ZAKAT_RATE = 0.025;
+var EXCELJS_CDN = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+var APP_ID = 'rekapitulasi-gaji-mobile';
+var SCHEMA_VERSION = 1;
+
+var PASTEL_SWATCHES = [
+  { name:'Kuning',  hex:'#FFD966' },
+  { name:'Hijau',   hex:'#6FCF97' },
+  { name:'Biru',    hex:'#5AB8E8' },
+  { name:'Ungu',    hex:'#B39DDB' },
+  { name:'Pink',    hex:'#F49AC2' },
+  { name:'Oranye',  hex:'#FFB570' },
+  { name:'Merah',   hex:'#EF7C6E' },
+  { name:'Tosca',   hex:'#4FC1B0' },
+  { name:'Abu-abu', hex:'#B0BEC5' }
+];
+
+var COLUMN_FIELDS = [
+  { key:'jenis', label:'Jenis Penghasilan' },
+  { key:'nominal', label:'Nominal' }
+];
+
+/* ---------------- ICONS (inline SVG, minimal line style) ---------------- */
+var ICONS = {
+  undo: '<path d="M4 10h9a5 5 0 0 1 0 10h-2.5"/><path d="M8 6 4 10l4 4"/>',
+  redo: '<path d="M20 10h-9a5 5 0 0 0 0 10h2.5"/><path d="M16 6l4 4-4 4"/>',
+  cardview: '<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11.5" width="16" height="5" rx="1.5"/><rect x="4" y="19" width="16" height="1.4" rx=".7" opacity="0"/>',
+  tableview: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><line x1="3.5" y1="9.5" x2="20.5" y2="9.5"/><line x1="9.5" y1="4.5" x2="9.5" y2="19.5"/><line x1="15" y1="4.5" x2="15" y2="19.5"/>',
+  more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+  sun: '<circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v2.4M12 19v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.5 12h2.4M19 12h2.4M4.9 19l1.7-1.7M17.4 6.6l1.7-1.7"/>',
+  moon: '<path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2Z"/>',
+  paint: '<path d="M12 3c-4 4-7 7.3-7 10.5A7 7 0 0 0 19 13.5C19 10.3 16 7 12 3Z"/><path d="M8.3 14.2c1 .8 1.7 1.8 1.7 3" />',
+  trash: '<path d="M5 7h14M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7m1.5 0-.7 12.1a1.6 1.6 0 0 1-1.6 1.5H9.8a1.6 1.6 0 0 1-1.6-1.5L7.5 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  download: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4.5 16v2.8A1.7 1.7 0 0 0 6.2 20.5h11.6a1.7 1.7 0 0 0 1.7-1.7V16"/>',
+  upload: '<path d="M12 20V8m0 0-4 4m4-4 4 4"/><path d="M4.5 16v2.8A1.7 1.7 0 0 0 6.2 20.5h11.6a1.7 1.7 0 0 0 1.7-1.7V16"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  info: '<circle cx="12" cy="12" r="8.3"/><path d="M12 11v5.2M12 8v.01"/>',
+  refresh: '<path d="M4 12a8 8 0 0 1 14-5.2M20 12a8 8 0 0 1-14 5.2"/><path d="M18 3v4.3h-4.3M6 21v-4.3h4.3"/>',
+  cloud: '<path d="M7.5 18.5A4.3 4.3 0 0 1 6.8 10a5.6 5.6 0 0 1 10.8-1.6A4.2 4.2 0 0 1 17 18.5H7.5Z"/>',
+  file: '<path d="M7 3.5h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4.2"/>',
+  sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="10.5" y1="10" x2="10.5" y2="20"/>',
+  logo: '<path d="M12 3c-4.2 4.2-7.4 7.6-7.4 11a7.4 7.4 0 0 0 14.8 0c0-3.4-3.2-6.8-7.4-11Z"/><path d="M9 14.5c1.4 1 2.4 2.3 2.4 4"/>',
+  save: '<path d="M5 4.5h10.8l3.7 3.7V19a.9.9 0 0 1-.9.9H5a.9.9 0 0 1-.9-.9V5.4a.9.9 0 0 1 .9-.9Z"/><path d="M8.3 4.5v4.8h6.4V4.5"/><rect x="7.6" y="13.2" width="8.8" height="5.7" rx=".7"/>'
+};
+function icon(name, cls){
+  return '<svg class="icon ' + (cls||'') + '" viewBox="0 0 24 24">' + (ICONS[name]||'') + '</svg>';
+}
+
+/* ---------------- UTIL ---------------- */
+function uid(){ return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function escapeHtml(str){
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[&<>"']/g, function(c){
+    return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c];
+  });
+}
+function formatRupiah(n){
+  if (n === null || n === undefined || n === '' || isNaN(n)) return '';
+  return new Intl.NumberFormat('id-ID').format(Math.round(n));
+}
+function digitsOnly(str){ return (str || '').replace(/[^0-9]/g, ''); }
+function debounce(fn, ms){
+  var t = null;
+  return function(){
+    var args = arguments, ctx = this;
+    clearTimeout(t);
+    t = setTimeout(function(){ fn.apply(ctx, args); }, ms);
+  };
+}
+function clampToInt(digits){
+  if (digits === '') return null;
+  var n = parseInt(digits, 10);
+  if (isNaN(n)) return null;
+  return Math.min(n, 999999999999);
+}
+function blendHex(hex, ratio, baseHex){
+  baseHex = baseHex || 'FFFFFF';
+  var h = hex.replace('#',''), b = baseHex.replace('#','');
+  if (h.length === 3) h = h.split('').map(function(c){return c+c;}).join('');
+  var hr = parseInt(h.slice(0,2),16), hg = parseInt(h.slice(2,4),16), hb = parseInt(h.slice(4,6),16);
+  var br = parseInt(b.slice(0,2),16), bg = parseInt(b.slice(2,4),16), bb = parseInt(b.slice(4,6),16);
+  var r = Math.round(hr*ratio + br*(1-ratio));
+  var g = Math.round(hg*ratio + bg*(1-ratio));
+  var bl = Math.round(hb*ratio + bb*(1-ratio));
+  return [r,g,bl].map(function(v){ return v.toString(16).padStart(2,'0'); }).join('').toUpperCase();
+}
+function nowTimeLabel(){
+  try{ return new Date().toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' }); }
+  catch(e){ return ''; }
+}
+
+/* ---------------- STATE FACTORY ---------------- */
+function createItem(jenis, nominal, color){
+  return { id: uid(), jenis: jenis || '', nominal: (typeof nominal === 'number') ? nominal : null, color: color || null };
+}
+function currentYear(){ return new Date().getFullYear(); }
+function createDefaultState(){
+  var year = currentYear();
+  return {
+    meta: {
+      title: 'REKAPITULASI GAJI TAHUN ' + year,
+      subtitle: '🕌 Zakat 2.5% dihitung dari Total Penghasilan per Bulan (bukan per item)',
+      sheetName: 'Rekapitulasi Gaji ' + year,
+      zakatRate: ZAKAT_RATE
+    },
+    months: MONTH_NAMES.map(function(name){
+      return {
+        name: name,
+        items: [
+          createItem('Gaji Pokok'),
+          createItem('Bonus / Insentif'),
+          createItem('Lain-lain')
+        ]
+      };
+    }),
+    columnColors: { jenis:null, nominal:null }
+  };
+}
+
+/* ---------------- DERIVED / COMPUTED ---------------- */
+function itemAfterZakat(item, rate){
+  if (typeof item.nominal !== 'number') return null;
+  return item.nominal * (1 - rate);
+}
+function itemZakatValue(item, rate){
+  if (typeof item.nominal !== 'number') return null;
+  return item.nominal - itemAfterZakat(item, rate);
+}
+function monthGross(month){
+  return month.items.reduce(function(s, it){ return s + (typeof it.nominal === 'number' ? it.nominal : 0); }, 0);
+}
+function monthZakatAmt(month, rate){ return monthGross(month) * rate; }
+function monthNet(month, rate){ return monthGross(month) * (1 - rate); }
+function grandGross(st){ return st.months.reduce(function(s,m){ return s + monthGross(m); }, 0); }
+function grandZakatAmt(st){ return grandGross(st) * st.meta.zakatRate; }
+function grandNet(st){ return grandGross(st) * (1 - st.meta.zakatRate); }
+function monthHasData(month){ return month.items.some(function(it){ return typeof it.nominal === 'number' && it.nominal > 0; }); }
+
+/* ---------------- APP STATE ---------------- */
+var state = createDefaultState();
+var historyStack = [clone(state)];
+var historyIndex = 0;
+var ui = {
+  view: 'card',
+  theme: 'light',
+  expanded: {},
+  lastSavedAt: null
+};
+ui.expanded[new Date().getMonth()] = true;
+
+var sheetState = { which: null, target: null }; // which: 'color' | 'actions'
+var toastSeq = 0;
+
+/* ---------------- HISTORY (undo/redo) ---------------- */
+function pushHistory(){
+  historyStack = historyStack.slice(0, historyIndex + 1);
+  historyStack.push(clone(state));
+  if (historyStack.length > MAX_HISTORY){
+    historyStack.shift();
+  }
+  historyIndex = historyStack.length - 1;
+  refreshHistoryButtons();
+  persistDebounced();
+}
+function undo(){
+  if (historyIndex <= 0) return;
+  historyIndex--;
+  state = clone(historyStack[historyIndex]);
+  refreshHistoryButtons();
+  renderDynamic();
+  persistNow();
+  showToast('Dibatalkan (undo)', 'info');
+}
+function redo(){
+  if (historyIndex >= historyStack.length - 1) return;
+  historyIndex++;
+  state = clone(historyStack[historyIndex]);
+  refreshHistoryButtons();
+  renderDynamic();
+  persistNow();
+  showToast('Diulang kembali (redo)', 'info');
+}
+function refreshHistoryButtons(){
+  var u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
+  if (u) u.disabled = historyIndex <= 0;
+  if (r) r.disabled = historyIndex >= historyStack.length - 1;
+}
+
+/* ---------------- PERSISTENCE ---------------- */
+function persistNow(){
+  try{
+    var payload = { app: APP_ID, version: SCHEMA_VERSION, savedAt: new Date().toISOString(), state: state, ui: { view: ui.view, theme: ui.theme } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    ui.lastSavedAt = new Date();
+    updateAutosaveLine();
+  }catch(e){ /* storage unavailable — fail silently, app still works in-memory */ }
+}
+var persistDebounced = debounce(persistNow, 500);
+function saveNow(){
+  closeSheets();
+  persistNow();
+  showToast('Tersimpan ke penyimpanan lokal', 'success');
+}
+
+function loadPersisted(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    var payload = JSON.parse(raw);
+    if (!payload || !payload.state || !Array.isArray(payload.state.months)) return false;
+    state = normalizeState(payload.state);
+    if (payload.ui){
+      if (payload.ui.view === 'card' || payload.ui.view === 'table') ui.view = payload.ui.view;
+      if (payload.ui.theme === 'light' || payload.ui.theme === 'dark') ui.theme = payload.ui.theme;
+    }
+    historyStack = [clone(state)];
+    historyIndex = 0;
+    return true;
+  }catch(e){ return false; }
+}
+
+/* Ensures an imported/loaded state has the right shape, fills in gaps safely */
+function normalizeState(raw){
+  var base = createDefaultState();
+  var out = {
+    meta: {
+      title: (raw.meta && raw.meta.title) || base.meta.title,
+      subtitle: (raw.meta && raw.meta.subtitle) || base.meta.subtitle,
+      sheetName: (raw.meta && raw.meta.sheetName) || base.meta.sheetName,
+      zakatRate: (raw.meta && typeof raw.meta.zakatRate === 'number') ? raw.meta.zakatRate : ZAKAT_RATE
+    },
+    months: [],
+    columnColors: Object.assign({ jenis:null, nominal:null }, raw.columnColors || {})
+  };
+  var srcMonths = Array.isArray(raw.months) ? raw.months : [];
+  out.months = MONTH_NAMES.map(function(name, idx){
+    var src = srcMonths[idx];
+    var name2 = (src && src.name) ? src.name : name;
+    var items = (src && Array.isArray(src.items) && src.items.length) ? src.items : [createItem('Gaji Pokok'), createItem('Bonus / Insentif'), createItem('Lain-lain')];
+    return {
+      name: name2,
+      items: items.map(function(it){
+        return {
+          id: it.id || uid(),
+          jenis: typeof it.jenis === 'string' ? it.jenis : '',
+          nominal: (typeof it.nominal === 'number' && !isNaN(it.nominal)) ? it.nominal : null,
+          color: (typeof it.color === 'string') ? it.color : null
+        };
+      })
+    };
+  });
+  return out;
+}
+
+/* ---------------- MUTATIONS ---------------- */
+function findItem(monthIdx, itemId){
+  var month = state.months[monthIdx];
+  if (!month) return null;
+  for (var i=0;i<month.items.length;i++){ if (month.items[i].id === itemId) return month.items[i]; }
+  return null;
+}
+function setItemNominalSilent(monthIdx, itemId, value){
+  var it = findItem(monthIdx, itemId);
+  if (!it) return;
+  it.nominal = value;
+}
+function commitNominal(monthIdx, itemId, value){
+  setItemNominalSilent(monthIdx, itemId, value);
+  pushHistory();
+}
+function commitJenis(monthIdx, itemId, value){
+  var it = findItem(monthIdx, itemId);
+  if (!it) return;
+  it.jenis = value;
+  pushHistory();
+}
+function setItemColor(monthIdx, itemId, hex){
+  var it = findItem(monthIdx, itemId);
+  if (!it) return;
+  it.color = hex;
+  pushHistory();
+}
+function setColumnColor(field, hex){
+  state.columnColors[field] = hex;
+  pushHistory();
+}
+function addItem(monthIdx){
+  var month = state.months[monthIdx];
+  if (!month) return;
+  month.items.push(createItem('Lain-lain'));
+  pushHistory();
+  renderDynamic();
+}
+function removeItem(monthIdx, itemId){
+  var month = state.months[monthIdx];
+  if (!month) return;
+  month.items = month.items.filter(function(it){ return it.id !== itemId; });
+  pushHistory();
+  renderDynamic();
+}
+function setTitle(newTitle){
+  state.meta.title = newTitle;
+  pushHistory();
+}
+function replaceState(newState){
+  state = newState;
+  historyStack = [clone(state)];
+  historyIndex = 0;
+  refreshHistoryButtons();
+  persistNow();
+}
+function resetAll(){
+  state = createDefaultState();
+  historyStack = [clone(state)];
+  historyIndex = 0;
+  refreshHistoryButtons();
+  renderDynamic();
+  persistNow();
+  showToast('Semua data direset', 'info');
+}
+
+/* ================================================================
+   RENDER — SHELL (built once)
+   ================================================================ */
+function renderShell(){
+  var app = document.getElementById('app');
+  app.innerHTML =
+    '<div class="shell">' +
+      '<header class="app-header">' +
+        '<div class="app-header__row">' +
+          '<div class="app-header__titlewrap">' +
+            '<p class="app-header__eyebrow">Rekapitulasi Gaji &middot; Mobile</p>' +
+            '<input class="app-title tabular" id="titleInput" spellcheck="false" aria-label="Judul">' +
+          '</div>' +
+          '<button class="app-header__iconbtn" id="themeBtn" aria-label="Ganti tema"></button>' +
+        '</div>' +
+        '<p class="app-header__subtitle" id="subtitleText"></p>' +
+      '</header>' +
+
+      '<section class="summary" id="summarySection"></section>' +
+
+      '<div class="toolbar">' +
+        '<div class="toolbar__group">' +
+          '<button class="tbtn" id="undoBtn" aria-label="Undo" title="Undo">' + icon('undo') + '</button>' +
+          '<button class="tbtn" id="redoBtn" aria-label="Redo" title="Redo">' + icon('redo') + '</button>' +
+        '</div>' +
+        '<div class="toolbar__group">' +
+          '<button class="tbtn" id="viewCardBtn" aria-label="Tampilan kartu" title="Tampilan kartu">' + icon('cardview') + '</button>' +
+          '<button class="tbtn" id="viewTableBtn" aria-label="Tampilan tabel" title="Tampilan tabel">' + icon('tableview') + '</button>' +
+        '</div>' +
+        '<div class="toolbar__spacer"></div>' +
+        '<button class="tbtn tbtn--pill" id="actionsBtn">' + icon('more') + '<span>Menu</span></button>' +
+      '</div>' +
+
+      '<main class="main">' +
+        '<div class="section-label" id="sectionLabel"></div>' +
+        '<div id="viewRoot"></div>' +
+      '</main>' +
+
+      '<footer class="app-footer">' +
+        '<button class="info-toggle" id="infoToggle">' + icon('info','icon-sm') + '<span>Cara Pakai</span>' + icon('chevron','icon-sm') + '</button>' +
+        '<div class="info-panel" id="infoPanel"></div>' +
+        '<p class="autosave-line" id="autosaveLine"></p>' +
+        '<p class="credit-line">Dirancang &amp; dikembangkan oleh <b>Hanno</b></p>' +
+      '</footer>' +
+    '</div>' +
+
+    '<div class="sheet-backdrop" id="sheetBackdrop"></div>' +
+    '<div class="sheet" id="colorSheet" role="dialog" aria-modal="true"></div>' +
+    '<div class="sheet" id="actionsSheet" role="dialog" aria-modal="true"></div>';
+
+  document.getElementById('infoPanel').innerHTML =
+    '<p>📌 <b>Kolom Nominal</b> = isi manual nilai gaji tiap item. <b>Setelah Zakat</b> & <b>Nilai Zakat</b> otomatis terhitung (2.5%).</p>' +
+    '<p style="margin-top:6px;">➕ Tambah item pemasukan baru di bagian bawah tiap bulan &mdash; tidak perlu atur rumus, total terhitung otomatis.</p>' +
+    '<p style="margin-top:6px;">🎨 Tap ikon kuas pada tiap baris untuk beri warna. Di tampilan tabel, tap ikon kuas pada judul kolom untuk mewarnai satu kolom penuh.</p>' +
+    '<p style="margin-top:6px;">💾 Data tersimpan otomatis di perangkat ini. Tap <b>Simpan ke Perangkat</b> di menu untuk simpan manual, atau <b>Ekspor JSON</b> untuk cadangan yang bisa dimuat ulang kapan saja.</p>';
+}
+
+/* ================================================================
+   RENDER — DYNAMIC (re-run on structural changes)
+   ================================================================ */
+function renderDynamic(){
+  var titleInput = document.getElementById('titleInput');
+  if (titleInput && document.activeElement !== titleInput) titleInput.value = state.meta.title;
+  var subtitleEl = document.getElementById('subtitleText');
+  if (subtitleEl) subtitleEl.textContent = state.meta.subtitle;
+
+  renderSummary();
+  renderViewRoot();
+  renderSectionLabel();
+  refreshHistoryButtons();
+  refreshViewButtons();
+  refreshThemeButton();
+  updateAutosaveLine();
+}
+
+function renderSectionLabel(){
+  var el = document.getElementById('sectionLabel');
+  if (!el) return;
+  var count = state.months.reduce(function(s,m){ return s + m.items.length; }, 0);
+  el.innerHTML = (ui.view === 'card' ? 'Rincian per Bulan' : 'Tabel Rekapitulasi') + ' <span style="opacity:.55;font-weight:600;">&middot; ' + count + ' item</span>';
+}
+
+function renderSummary(){
+  var el = document.getElementById('summarySection');
+  if (!el) return;
+  var gross = grandGross(state), zakat = grandZakatAmt(state), net = grandNet(state);
+  el.innerHTML =
+    '<div class="summary__card summary__card--gross">' +
+      '<p class="summary__label">' + icon('cloud','icon-sm') + ' Total Kotor</p>' +
+      '<p class="summary__value tabular" data-summary="gross">Rp ' + formatRupiah(gross) + '</p>' +
+    '</div>' +
+    '<div class="summary__card summary__card--zakat">' +
+      '<p class="summary__label">' + icon('logo','icon-sm') + ' Zakat Terpotong</p>' +
+      '<p class="summary__value tabular" data-summary="zakat">Rp ' + formatRupiah(zakat) + '</p>' +
+    '</div>' +
+    '<div class="summary__card summary__card--net">' +
+      '<p class="summary__label">' + icon('check','icon-sm') + ' Gaji Bersih Setahun</p>' +
+      '<p class="summary__value tabular" data-summary="net">Rp ' + formatRupiah(net) + '</p>' +
+    '</div>';
+}
+function patchSummary(){
+  var gross = grandGross(state), zakat = grandZakatAmt(state), net = grandNet(state);
+  var g = document.querySelector('[data-summary="gross"]');
+  var z = document.querySelector('[data-summary="zakat"]');
+  var n = document.querySelector('[data-summary="net"]');
+  if (g) g.textContent = 'Rp ' + formatRupiah(gross);
+  if (z) z.textContent = 'Rp ' + formatRupiah(zakat);
+  if (n) n.textContent = 'Rp ' + formatRupiah(net);
+}
+
+/* ================================================================
+   RENDER — VIEW ROOT (card / table dispatch)
+   ================================================================ */
+function renderViewRoot(){
+  var root = document.getElementById('viewRoot');
+  if (!root) return;
+  root.innerHTML = (ui.view === 'table') ? tableViewHtml() : cardViewHtml();
+}
+
+/* ---------------- CARD VIEW ---------------- */
+function cardViewHtml(){
+  var currentMonthIdx = new Date().getMonth();
+  var html = '<div class="month-list">';
+  state.months.forEach(function(month, idx){
+    var open = !!ui.expanded[idx];
+    var gross = monthGross(month), net = monthNet(month, state.meta.zakatRate);
+    html += '<div class="month' + (open ? ' month--open' : '') + (idx===currentMonthIdx ? ' month--current' : '') + '" data-month-card="' + idx + '">' +
+      '<button class="month__header" data-action="toggle-month" data-month="' + idx + '" aria-expanded="' + open + '">' +
+        '<span class="month__dot' + (monthHasData(month) ? ' month__dot--filled' : '') + '"></span>' +
+        '<span class="month__info">' +
+          '<span class="month__name">' + escapeHtml(month.name) + (idx===currentMonthIdx ? '<span class="month__badge">Bulan ini</span>' : '') + '</span>' +
+          '<span class="month__meta" data-month-meta="' + idx + '">' + month.items.length + ' item &middot; <b>Rp ' + formatRupiah(net) + '</b> bersih</span>' +
+        '</span>' +
+        icon('chevron', 'month__chevron') +
+      '</button>' +
+      '<div class="month__collapse"><div class="month__collapse-inner"><div class="month__body">' +
+        (month.items.length ? month.items.map(function(item){ return itemCardHtml(idx, item); }).join('') : '<div class="empty-month">Belum ada item pemasukan.</div>') +
+        '<button class="month__add-row" data-action="add-item" data-month="' + idx + '">' + icon('plus','icon-sm') + ' Tambah Item</button>' +
+        monthFooterHtml(idx) +
+      '</div></div></div>' +
+    '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function itemCardHtml(monthIdx, item){
+  var hasColor = !!item.color;
+  var afterZakat = itemAfterZakat(item, state.meta.zakatRate);
+  var zakatVal = itemZakatValue(item, state.meta.zakatRate);
+  return '<div class="item-card" data-item-card="' + item.id + '" data-colored="' + (hasColor?1:0) + '"' + (hasColor ? ' style="--item-color:' + item.color + ';"' : '') + '>' +
+    '<div class="item-card__top">' +
+      '<input class="item-jenis-input" data-field="jenis" data-month="' + monthIdx + '" data-item="' + item.id + '" value="' + escapeHtml(item.jenis) + '" placeholder="Jenis penghasilan" aria-label="Jenis penghasilan">' +
+      '<div class="item-card__actions">' +
+        '<button class="icbtn icbtn--paint" data-colored="' + (hasColor?1:0) + '" data-action="open-color" data-target-type="item" data-month="' + monthIdx + '" data-item="' + item.id + '" aria-label="Warnai baris"' + (hasColor ? ' style="--item-color:' + item.color + ';"' : '') + '>' + icon('paint','icon-sm') + '</button>' +
+        '<button class="icbtn icbtn--danger" data-action="remove-item" data-month="' + monthIdx + '" data-item="' + item.id + '" aria-label="Hapus item">' + icon('trash','icon-sm') + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="field">' +
+      '<span class="field__label">Nominal (Rp)</span>' +
+      '<div class="field__input-wrap">' +
+        '<span class="field__prefix">Rp</span>' +
+        '<input class="nominal-input tabular" inputmode="numeric" autocomplete="off" data-field="nominal" data-month="' + monthIdx + '" data-item="' + item.id + '" value="' + (typeof item.nominal === 'number' ? formatRupiah(item.nominal) : '') + '" placeholder="0" aria-label="Nominal">' +
+      '</div>' +
+    '</div>' +
+    '<div class="zakat-readout' + (typeof item.nominal !== 'number' ? ' zakat-readout--empty' : '') + '" data-zakat-preview="' + item.id + '">' +
+      '<span>Setelah Zakat</span><span class="zakat-readout__val tabular">' + (afterZakat===null ? '&mdash;' : 'Rp ' + formatRupiah(afterZakat)) + '</span>' +
+    '</div>' +
+    '<div class="zakat-readout zakat-readout--deduct' + (typeof item.nominal !== 'number' ? ' zakat-readout--empty' : '') + '" data-nilai-zakat-preview="' + item.id + '">' +
+      '<span>Nilai Zakat</span><span class="zakat-readout__val tabular">' + (zakatVal===null ? '&mdash;' : 'Rp ' + formatRupiah(zakatVal)) + '</span>' +
+    '</div>' +
+  '</div>';
+}
+
+function monthFooterHtml(monthIdx){
+  var month = state.months[monthIdx];
+  var gross = monthGross(month), net = monthNet(month, state.meta.zakatRate), zakat = monthZakatAmt(month, state.meta.zakatRate);
+  return '<div class="month__footer" data-month-footer="' + monthIdx + '">' +
+    '<span class="month__footer-label">Total Penghasilan<br><span class="tabular" data-f-gross>Rp ' + formatRupiah(gross) + '</span></span>' +
+    '<span class="month__footer-figs">' +
+      '<span class="month__footer-net tabular" data-f-net>Rp ' + formatRupiah(net) + '</span><br>' +
+      '<span class="month__footer-zakat tabular" data-f-zakat>Zakat: Rp ' + formatRupiah(zakat) + '</span>' +
+    '</span>' +
+  '</div>';
+}
+
+/* Targeted patch after nominal input, without re-rendering the whole list */
+function patchItemLive(monthIdx, itemId){
+  var item = findItem(monthIdx, itemId);
+  if (!item) return;
+  var zEl = document.querySelector('[data-zakat-preview="' + itemId + '"]');
+  if (zEl){
+    var val = itemAfterZakat(item, state.meta.zakatRate);
+    zEl.classList.toggle('zakat-readout--empty', val === null);
+    var v = zEl.querySelector('.zakat-readout__val');
+    if (v) v.innerHTML = (val===null) ? '&mdash;' : 'Rp ' + formatRupiah(val);
+  }
+  var nzEl = document.querySelector('[data-nilai-zakat-preview="' + itemId + '"]');
+  if (nzEl){
+    var nzVal = itemZakatValue(item, state.meta.zakatRate);
+    nzEl.classList.toggle('zakat-readout--empty', nzVal === null);
+    var nv = nzEl.querySelector('.zakat-readout__val');
+    if (nv) nv.innerHTML = (nzVal===null) ? '&mdash;' : 'Rp ' + formatRupiah(nzVal);
+  }
+  patchMonthFooter(monthIdx);
+  patchSummary();
+  patchTableRow(monthIdx, itemId);
+  var dot = document.querySelector('[data-month-card="' + monthIdx + '"] .month__dot');
+  if (dot) dot.classList.toggle('month__dot--filled', monthHasData(state.months[monthIdx]));
+}
+function patchMonthFooter(monthIdx){
+  var month = state.months[monthIdx];
+  if (!month) return;
+  var gross = monthGross(month), net = monthNet(month, state.meta.zakatRate), zakat = monthZakatAmt(month, state.meta.zakatRate);
+  var root = document.querySelector('[data-month-footer="' + monthIdx + '"]');
+  if (root){
+    var g = root.querySelector('[data-f-gross]'), n = root.querySelector('[data-f-net]'), z = root.querySelector('[data-f-zakat]');
+    if (g) g.textContent = 'Rp ' + formatRupiah(gross);
+    if (n) n.textContent = 'Rp ' + formatRupiah(net);
+    if (z) z.textContent = 'Zakat: Rp ' + formatRupiah(zakat);
+  }
+  var meta = document.querySelector('[data-month-meta="' + monthIdx + '"]');
+  if (meta) meta.innerHTML = month.items.length + ' item &middot; <b>Rp ' + formatRupiah(net) + '</b> bersih';
+}
+function patchTableRow(monthIdx, itemId){
+  var item = findItem(monthIdx, itemId);
+  if (!item) return;
+  var cell = document.querySelector('[data-table-zakat="' + itemId + '"]');
+  if (cell){
+    var val = itemAfterZakat(item, state.meta.zakatRate);
+    cell.textContent = (val===null) ? '—' : formatRupiah(val);
+  }
+  var nzCell = document.querySelector('[data-table-nilai-zakat="' + itemId + '"]');
+  if (nzCell){
+    var nzVal = itemZakatValue(item, state.meta.zakatRate);
+    nzCell.textContent = (nzVal===null) ? '—' : formatRupiah(nzVal);
+  }
+  var trow = document.querySelector('[data-table-total="' + monthIdx + '"]');
+  if (trow){
+    var month = state.months[monthIdx];
+    var gross = monthGross(month), net = monthNet(month, state.meta.zakatRate), zakat = monthZakatAmt(month, state.meta.zakatRate);
+    var c = trow.querySelector('[data-tt-gross]'), n2 = trow.querySelector('[data-tt-net]'), z2 = trow.querySelector('[data-tt-zakat]');
+    if (c) c.textContent = formatRupiah(gross);
+    if (n2) n2.textContent = formatRupiah(net);
+    if (z2) z2.textContent = 'Zakat: Rp ' + formatRupiah(zakat);
+  }
+  var gt = document.getElementById('tableGrandTotal');
+  if (gt){
+    gt.querySelector('[data-gt-gross]').textContent = formatRupiah(grandGross(state));
+    gt.querySelector('[data-gt-net]').textContent = formatRupiah(grandNet(state));
+    gt.querySelector('[data-gt-zakat]').textContent = 'Zakat: Rp ' + formatRupiah(grandZakatAmt(state));
+  }
+}
+
+/* ---------------- TABLE VIEW ---------------- */
+function colHeaderCell(field, label){
+  var color = state.columnColors[field];
+  var colored = !!color;
+  return '<th>' +
+    '<span class="th-row">' +
+      '<button class="th-paint" data-colored="' + (colored?1:0) + '" data-action="open-color" data-target-type="column" data-field="' + field + '"' + (colored ? ' style="--col-color:' + color + ';"' : '') + ' aria-label="Warnai kolom ' + label + '">' + icon('paint','icon-sm') + '</button>' +
+      '<span>' + label + '</span>' +
+    '</span>' +
+  '</th>';
+}
+function tableViewHtml(){
+  var html = '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+    '<th>Bulan</th>' +
+    colHeaderCell('jenis','Jenis Penghasilan') +
+    colHeaderCell('nominal','Nominal (Rp)') +
+    '<th>Setelah Zakat</th>' +
+    '<th>Nilai Zakat</th>' +
+    '<th></th>' +
+    '</tr></thead><tbody>';
+
+  state.months.forEach(function(month, idx){
+    var rowCount = month.items.length || 1;
+    if (month.items.length === 0){
+      html += '<tr><td class="cell-bulan" rowspan="1">' + escapeHtml(month.name) + '</td><td colspan="5" class="empty-month">Belum ada item.</td></tr>';
+    } else {
+      month.items.forEach(function(item, i){
+        html += '<tr data-table-row="' + item.id + '">';
+        if (i === 0) html += '<td class="cell-bulan" rowspan="' + rowCount + '">' + escapeHtml(month.name) + '</td>';
+        html += tableCell('jenis', month, idx, item, '<input class="td-input" data-field="jenis" data-month="' + idx + '" data-item="' + item.id + '" value="' + escapeHtml(item.jenis) + '" placeholder="Jenis">');
+        html += tableCell('nominal', month, idx, item, '<input class="td-input td-nominal tabular" inputmode="numeric" data-field="nominal" data-month="' + idx + '" data-item="' + item.id + '" value="' + (typeof item.nominal==='number'?formatRupiah(item.nominal):'') + '" placeholder="0">');
+        var afterZakat = itemAfterZakat(item, state.meta.zakatRate);
+        html += '<td class="td-readonly tabular" data-table-zakat="' + item.id + '">' + (afterZakat===null?'—':formatRupiah(afterZakat)) + '</td>';
+        var zakatVal = itemZakatValue(item, state.meta.zakatRate);
+        html += '<td class="td-readonly--deduct tabular" data-table-nilai-zakat="' + item.id + '">' + (zakatVal===null?'—':formatRupiah(zakatVal)) + '</td>';
+        html += '<td class="td-actions">' +
+          '<button class="icbtn icbtn--paint" data-colored="' + (item.color?1:0) + '" data-action="open-color" data-target-type="item" data-month="' + idx + '" data-item="' + item.id + '" aria-label="Warnai baris"' + (item.color?' style="--item-color:'+item.color+';"':'') + '>' + icon('paint','icon-sm') + '</button>' +
+          '<button class="icbtn icbtn--danger" data-action="remove-item" data-month="' + idx + '" data-item="' + item.id + '" aria-label="Hapus">' + icon('trash','icon-sm') + '</button>' +
+        '</td>';
+        html += '</tr>';
+      });
+    }
+    var gross = monthGross(month), net = monthNet(month, state.meta.zakatRate), zakat = monthZakatAmt(month, state.meta.zakatRate);
+    html += '<tr class="row-total" data-table-total="' + idx + '">' +
+      '<td colspan="2">Total &middot; ' + escapeHtml(month.name) + '&ensp;<button class="icbtn" style="display:inline-flex;width:24px;height:24px;color:inherit;" data-action="add-item" data-month="' + idx + '" aria-label="Tambah item">' + icon('plus','icon-sm') + '</button></td>' +
+      '<td class="tabular" data-tt-gross>' + formatRupiah(gross) + '</td>' +
+      '<td class="tabular" data-tt-net>' + formatRupiah(net) + '</td>' +
+      '<td colspan="2" class="tabular" data-tt-zakat style="font-weight:600;font-size:11.5px;">Zakat: Rp ' + formatRupiah(zakat) + '</td>' +
+    '</tr>';
+    html += '<tr class="row-spacer"><td colspan="6"></td></tr>';
+  });
+
+  html += '</tbody><tfoot><tr id="tableGrandTotal">' +
+    '<td colspan="2">GRAND TOTAL SETAHUN</td>' +
+    '<td class="tabular" data-gt-gross>' + formatRupiah(grandGross(state)) + '</td>' +
+    '<td class="tabular" data-gt-net>' + formatRupiah(grandNet(state)) + '</td>' +
+    '<td colspan="2" class="tabular" data-gt-zakat style="font-weight:600;font-size:11.5px;">Zakat: Rp ' + formatRupiah(grandZakatAmt(state)) + '</td>' +
+  '</tr></tfoot></table></div>';
+  return html;
+}
+function tableCell(field, month, monthIdx, item, innerHtml){
+  var color = item.color || state.columnColors[field];
+  var isColored = !!color;
+  return '<td class="' + (isColored?'cell-colored':'') + '"' + (isColored ? ' style="--cell-color:' + color + ';"' : '') + '>' + innerHtml + '</td>';
+}
+
+/* ================================================================
+   TOOLBAR / THEME / VIEW STATE
+   ================================================================ */
+function refreshViewButtons(){
+  var cardBtn = document.getElementById('viewCardBtn'), tableBtn = document.getElementById('viewTableBtn');
+  if (cardBtn) cardBtn.classList.toggle('tbtn--active', ui.view === 'card');
+  if (tableBtn) tableBtn.classList.toggle('tbtn--active', ui.view === 'table');
+}
+function refreshThemeButton(){
+  var btn = document.getElementById('themeBtn');
+  if (!btn) return;
+  btn.innerHTML = icon(ui.theme === 'dark' ? 'sun' : 'moon');
+}
+function applyTheme(theme){
+  ui.theme = theme;
+  document.body.setAttribute('data-theme', theme);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0D1712' : '#1A6F3C');
+  refreshThemeButton();
+}
+function toggleTheme(){
+  applyTheme(ui.theme === 'dark' ? 'light' : 'dark');
+  persistNow();
+}
+function setView(view){
+  ui.view = view;
+  renderViewRoot();
+  renderSectionLabel();
+  refreshViewButtons();
+  persistNow();
+}
+function toggleMonthExpanded(idx){
+  ui.expanded[idx] = !ui.expanded[idx];
+  var card = document.querySelector('[data-month-card="' + idx + '"]');
+  if (card){
+    card.classList.toggle('month--open', !!ui.expanded[idx]);
+    var btn = card.querySelector('.month__header');
+    if (btn) btn.setAttribute('aria-expanded', !!ui.expanded[idx]);
+  }
+}
+function updateAutosaveLine(){
+  var el = document.getElementById('autosaveLine');
+  if (!el) return;
+  if (ui.lastSavedAt){
+    el.innerHTML = icon('cloud','icon-sm') + ' Tersimpan otomatis &middot; ' + nowTimeLabel();
+  } else {
+    el.innerHTML = icon('cloud','icon-sm') + ' Perubahan disimpan otomatis di perangkat ini';
+  }
+}
+
+/* ================================================================
+   TOASTS
+   ================================================================ */
+function showToast(msg, type){
+  var container = document.getElementById('toastContainer');
+  if (!container) return;
+  var el = document.createElement('div');
+  var id = 'toast' + (++toastSeq);
+  el.id = id;
+  el.className = 'toast toast--' + (type || 'info');
+  el.innerHTML = '<span class="toast__dot"></span><span>' + escapeHtml(msg) + '</span>';
+  container.appendChild(el);
+  setTimeout(function(){
+    el.classList.add('toast--leaving');
+    setTimeout(function(){ el.remove(); }, 220);
+  }, 2400);
+}
+
+/* ================================================================
+   BOTTOM SHEETS
+   ================================================================ */
+function openSheet(which){
+  sheetState.which = which;
+  document.getElementById('sheetBackdrop').classList.add('sheet-backdrop--open');
+  document.getElementById(which === 'color' ? 'colorSheet' : 'actionsSheet').classList.add('sheet--open');
+  document.body.style.overflow = 'hidden';
+}
+function closeSheets(){
+  document.getElementById('sheetBackdrop').classList.remove('sheet-backdrop--open');
+  document.getElementById('colorSheet').classList.remove('sheet--open');
+  document.getElementById('actionsSheet').classList.remove('sheet--open');
+  document.body.style.overflow = '';
+  sheetState.which = null;
+  sheetState.target = null;
+}
+
+function currentColorForTarget(target){
+  if (target.type === 'item'){
+    var it = findItem(target.monthIdx, target.itemId);
+    return it ? it.color : null;
+  }
+  return state.columnColors[target.field] || null;
+}
+
+function openColorSheet(target){
+  sheetState.target = target;
+  var active = currentColorForTarget(target);
+  var label = target.type === 'item'
+    ? (findItem(target.monthIdx, target.itemId) || {}).jenis || 'Item'
+    : 'kolom ' + (COLUMN_FIELDS.filter(function(c){return c.key===target.field;})[0]||{}).label;
+  var sheet = document.getElementById('colorSheet');
+  var swGrid = '<button class="swatch swatch--none" data-swatch="none" aria-label="Tanpa warna"' + (!active ? ' data-active="1"' : '') + '>' + (!active ? icon('check','swatch__check') : icon('close','icon-sm')) + '</button>';
+  PASTEL_SWATCHES.forEach(function(sw){
+    var isActive = active && active.toUpperCase() === sw.hex.toUpperCase();
+    swGrid += '<button class="swatch" data-swatch="' + sw.hex + '" style="--sw-color:' + sw.hex + ';" aria-label="' + sw.name + '"' + (isActive ? ' data-active="1"' : '') + '>' + (isActive ? icon('check','swatch__check') : '') + '</button>';
+  });
+  swGrid += '<label class="swatch swatch--custom" aria-label="Warna kustom">' +
+    '<input type="color" id="customColorInput" style="opacity:0;width:100%;height:100%;cursor:pointer;">' +
+  '</label>';
+
+  sheet.innerHTML =
+    '<div class="sheet__handle"></div>' +
+    '<p class="sheet__title">' + icon('paint','icon-sm') + ' Warnai ' + escapeHtml(target.type === 'item' ? label : label) + '</p>' +
+    '<p class="sheet__subtitle">' + (target.type === 'item' ? 'Warna diterapkan ke seluruh baris.' : 'Warna diterapkan ke semua baris pada kolom ini.') + '</p>' +
+    '<div class="swatch-grid">' + swGrid + '</div>' +
+    '<button class="tbtn tbtn--ghost" style="width:100%;height:44px;border-radius:var(--radius-md);font-weight:700;font-size:13.5px;" data-action="close-sheet">Selesai</button>';
+
+  openSheet('color');
+
+  var customInput = document.getElementById('customColorInput');
+  if (customInput) customInput.addEventListener('input', function(e){ applyColorToTarget(target, e.target.value); });
+}
+
+function applyColorToTarget(target, hex){
+  if (target.type === 'item') setItemColor(target.monthIdx, target.itemId, hex);
+  else setColumnColor(target.field, hex);
+  renderDynamic();
+  closeSheets();
+}
+
+function openActionsSheet(){
+  var sheet = document.getElementById('actionsSheet');
+  sheet.innerHTML =
+    '<div class="sheet__handle"></div>' +
+    '<p class="sheet__title">Menu</p>' +
+    '<p class="sheet__subtitle">Ekspor, impor, dan pengaturan lainnya.</p>' +
+    '<div class="sheet-actions">' +
+      sheetActionHtml('save-local', 'save', 'Simpan ke Perangkat', 'Simpan progres saat ini ke penyimpanan lokal browser') +
+      sheetActionHtml('export-excel', 'sheet', 'Ekspor ke Excel', 'Unduh sebagai file .xlsx dengan rumus & warna') +
+      sheetActionHtml('export-json', 'file', 'Ekspor ke JSON', 'Simpan cadangan untuk dimuat ulang nanti') +
+      sheetActionHtml('import-json', 'upload', 'Impor JSON', 'Muat data dari file cadangan .json') +
+      '<div class="sheet-divider"></div>' +
+      sheetActionHtml('reset-all', 'refresh', 'Reset Semua Data', 'Kosongkan seluruh isian tahun ini', true) +
+    '</div>';
+  openSheet('actions');
+}
+function sheetActionHtml(action, iconName, title, sub, danger){
+  return '<button class="sheet-action' + (danger?' sheet-action--danger':'') + '" data-action="' + action + '">' +
+    '<span class="sheet-action__icon">' + icon(iconName) + '</span>' +
+    '<span class="sheet-action__text"><span>' + title + '</span><br><span class="sheet-action__sub">' + sub + '</span></span>' +
+  '</button>';
+}
+
+/* ================================================================
+   EXCEL EXPORT (ExcelJS, lazy-loaded from CDN to keep first paint light)
+   ================================================================ */
+var exceljsLoadPromise = null;
+function loadExcelJS(){
+  if (window.ExcelJS) return Promise.resolve();
+  if (exceljsLoadPromise) return exceljsLoadPromise;
+  exceljsLoadPromise = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = EXCELJS_CDN;
+    s.onload = function(){ resolve(); };
+    s.onerror = function(){ exceljsLoadPromise = null; reject(new Error('Gagal memuat pustaka Excel. Periksa koneksi internet.')); };
+    document.head.appendChild(s);
+  });
+  return exceljsLoadPromise;
+}
+
+var XLS_COLORS = {
+  darkGreen:'1A6F3C', midGreen:'27AE60', lightGreen:'EAF9F0', grayLabel:'F5F5F5',
+  yellowInput:'FFFDE7', spacer:'F0F4F8', blue:'2980B9', red:'C0392B', white:'FFFFFF', ink:'1A2E22'
+};
+function cellFill(defaultHex, item, field){
+  var colColor = (field === 'jenis' || field === 'nominal') ? state.columnColors[field] : null;
+  var chosen = (item && item.color) || colColor;
+  if (!chosen) return 'FF' + defaultHex;
+  return 'FF' + blendHex(chosen, 0.32, 'FFFFFF');
+}
+function xlSetFill(cell, argbNoAlpha){ cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb: argbNoAlpha } }; }
+function xlBorder(cell, style){ style = style || 'thin'; cell.border = { top:{style:style}, bottom:{style:style}, left:{style:style}, right:{style:style} }; }
+
+async function buildWorkbook(){
+  var wb = new window.ExcelJS.Workbook();
+  wb.creator = 'Hanno';
+  wb.created = new Date();
+  var ws = wb.addWorksheet(state.meta.sheetName || 'Rekapitulasi Gaji', { views:[{ state:'frozen', ySplit:4, showGridLines:false }] });
+  ws.columns = [{width:16},{width:26},{width:22},{width:26},{width:28}];
+
+  var r = 1;
+  ws.mergeCells(r,1,r,5);
+  (function(){ var c = ws.getCell(r,1); c.value = state.meta.title; c.font = { bold:true, size:14, color:{argb:'FF'+XLS_COLORS.white} }; c.alignment = { horizontal:'center', vertical:'middle' }; xlSetFill(c,'FF'+XLS_COLORS.darkGreen); })();
+  ws.getRow(r).height = 36; r++;
+
+  ws.mergeCells(r,1,r,5);
+  (function(){ var c = ws.getCell(r,1); c.value = state.meta.subtitle; c.font = { size:9, color:{argb:'FF'+XLS_COLORS.darkGreen} }; c.alignment = { horizontal:'center' }; xlSetFill(c,'FF'+XLS_COLORS.lightGreen); })();
+  ws.getRow(r).height = 18; r++;
+
+  ws.getRow(r).height = 6; r++;
+
+  var headers = ['Bulan','Jenis Penghasilan','Nominal (Rp)','Setelah Dipotong Zakat (Rp)','Nilai Zakat (Rp)'];
+  headers.forEach(function(h,i){
+    var c = ws.getCell(r, i+1);
+    c.value = h; c.font = { bold:true, size:10, color:{argb:'FF'+XLS_COLORS.white} }; c.alignment = { horizontal:'center', vertical:'middle' };
+    xlSetFill(c, 'FF'+XLS_COLORS.midGreen); xlBorder(c,'medium');
+  });
+  ws.getRow(r).height = 30; r++;
+
+  var monthTotalRows = [];
+  var rate = state.meta.zakatRate;
+
+  state.months.forEach(function(month){
+    var firstItemRow = r;
+    month.items.forEach(function(item, idx){
+      var row = r;
+      var a = ws.getCell(row,1);
+      if (idx === 0){
+        a.value = month.name; a.font = { bold:true, size:10, color:{argb:'FF'+XLS_COLORS.ink} }; a.alignment = { horizontal:'left', vertical:'middle' };
+      }
+      xlSetFill(a, cellFill(idx===0?XLS_COLORS.lightGreen:XLS_COLORS.white, item, 'bulan')); xlBorder(a,'thin');
+
+      var b = ws.getCell(row,2);
+      b.value = item.jenis || null; b.font = { size:10, color:{argb:'FF333333'} };
+      xlSetFill(b, cellFill(XLS_COLORS.grayLabel, item, 'jenis')); xlBorder(b,'thin');
+
+      var c = ws.getCell(row,3);
+      c.value = (typeof item.nominal === 'number') ? item.nominal : null; c.numFmt = '#,##0';
+      xlSetFill(c, cellFill(XLS_COLORS.yellowInput, item, 'nominal')); xlBorder(c,'medium');
+
+      var d = ws.getCell(row,4);
+      var cRef = 'C' + row;
+      var dResult = (typeof item.nominal === 'number') ? Math.round((item.nominal * (1-rate)) * 100)/100 : '';
+      d.value = { formula: 'IF(' + cRef + '="","",' + cRef + '*' + (1-rate) + ')', result: dResult };
+      d.numFmt = '#,##0'; d.font = { size:10, color:{argb:'FF'+XLS_COLORS.darkGreen} };
+      xlSetFill(d, cellFill(XLS_COLORS.lightGreen, item, 'setelahZakat')); xlBorder(d,'thin');
+
+      var e = ws.getCell(row,5);
+      var dRef = 'D' + row;
+      var eResult = (typeof item.nominal === 'number') ? Math.round((item.nominal - dResult) * 100)/100 : '';
+      e.value = { formula: 'IF(' + cRef + '="","",' + cRef + '-' + dRef + ')', result: eResult };
+      e.numFmt = '#,##0'; e.font = { size:10, color:{argb:'FF'+XLS_COLORS.red} };
+      xlSetFill(e, cellFill(XLS_COLORS.lightGreen, item, 'nilaiZakat')); xlBorder(e,'thin');
+
+      r++;
+    });
+    var lastItemRow = r - 1;
+    if (month.items.length === 0){ /* no items — skip to avoid invalid SUM range */ }
+    var totalRow = r;
+    var sumNominal = monthGross(month);
+
+    (function(){ var c = ws.getCell(totalRow,1); xlSetFill(c, 'FF'+XLS_COLORS.lightGreen); xlBorder(c,'medium'); })();
+    (function(){ var c = ws.getCell(totalRow,2); c.value = 'Total Penghasilan'; c.font = { bold:true, size:10, color:{argb:'FF'+XLS_COLORS.darkGreen} }; xlSetFill(c,'FF'+XLS_COLORS.lightGreen); xlBorder(c,'medium'); })();
+    (function(){
+      var c = ws.getCell(totalRow,3);
+      c.value = month.items.length ? { formula:'SUM(C'+firstItemRow+':C'+lastItemRow+')', result: sumNominal } : sumNominal;
+      c.numFmt = '#,##0'; xlSetFill(c,'FF'+XLS_COLORS.lightGreen); xlBorder(c,'medium');
+    })();
+    (function(){
+      var c = ws.getCell(totalRow,4);
+      var f = month.items.length ? 'IF(SUM(C'+firstItemRow+':C'+lastItemRow+')=0,"",SUM(C'+firstItemRow+':C'+lastItemRow+')*'+(1-rate)+')' : null;
+      c.value = f ? { formula:f, result: sumNominal===0?'':Math.round(sumNominal*(1-rate)*100)/100 } : (sumNominal===0?'':Math.round(sumNominal*(1-rate)*100)/100);
+      c.numFmt = '#,##0'; c.font = { bold:true, size:11, color:{argb:'FF'+XLS_COLORS.darkGreen} }; xlSetFill(c,'FF'+XLS_COLORS.lightGreen); xlBorder(c,'medium');
+    })();
+    (function(){
+      var c = ws.getCell(totalRow,5);
+      var f = month.items.length ? 'IF(SUM(C'+firstItemRow+':C'+lastItemRow+')=0,"","Zakat: Rp "&TEXT(SUM(C'+firstItemRow+':C'+lastItemRow+')*'+rate+',"#,##0"))' : null;
+      c.value = f ? { formula:f, result: sumNominal===0?'':('Zakat: Rp ' + formatRupiah(sumNominal*rate)) } : (sumNominal===0?'':('Zakat: Rp ' + formatRupiah(sumNominal*rate)));
+      c.font = { size:9, color:{argb:'FF888888'} }; xlSetFill(c,'FF'+XLS_COLORS.lightGreen); xlBorder(c,'medium');
+    })();
+
+    monthTotalRows.push(totalRow);
+    r++;
+
+    for (var col=1; col<=5; col++){ var sc = ws.getCell(r,col); xlSetFill(sc,'FF'+XLS_COLORS.spacer); xlBorder(sc,'thin'); }
+    ws.getRow(r).height = 5; r++;
+  });
+
+  var grandRow = r;
+  ws.mergeCells(grandRow,1,grandRow,2);
+  var grandTotal = grandGross(state);
+  var grandFormula = monthTotalRows.map(function(rr){ return 'C'+rr; }).join('+') || '0';
+  (function(){ var c = ws.getCell(grandRow,1); c.value = 'GRAND TOTAL SETAHUN'; c.font = { bold:true, size:12, color:{argb:'FF'+XLS_COLORS.white} }; c.alignment = { horizontal:'center', vertical:'middle' }; xlSetFill(c,'FF'+XLS_COLORS.darkGreen); xlBorder(c,'medium'); })();
+  (function(){ var c = ws.getCell(grandRow,2); xlSetFill(c,'FF'+XLS_COLORS.darkGreen); xlBorder(c,'medium'); })();
+  (function(){ var c = ws.getCell(grandRow,3); c.value = monthTotalRows.length ? { formula:grandFormula, result:grandTotal } : grandTotal; c.numFmt = '#,##0'; c.font = { bold:true, size:12, color:{argb:'FF'+XLS_COLORS.white} }; xlSetFill(c,'FF'+XLS_COLORS.darkGreen); xlBorder(c,'medium'); })();
+  (function(){ var c = ws.getCell(grandRow,4); var f = 'IF(C'+grandRow+'=0,"",C'+grandRow+'*'+(1-rate)+')'; c.value = { formula:f, result: grandTotal===0?'':Math.round(grandTotal*(1-rate)*100)/100 }; c.numFmt = '#,##0'; c.font = { bold:true, size:12, color:{argb:'FF'+XLS_COLORS.white} }; xlSetFill(c,'FF'+XLS_COLORS.darkGreen); xlBorder(c,'medium'); })();
+  (function(){ var c = ws.getCell(grandRow,5); var f = 'IF(C'+grandRow+'=0,"","Zakat: Rp "&TEXT(C'+grandRow+'*'+rate+',"#,##0"))'; c.value = { formula:f, result: grandTotal===0?'':('Zakat: Rp '+formatRupiah(grandTotal*rate)) }; c.font = { size:9, color:{argb:'FF'+XLS_COLORS.white} }; xlSetFill(c,'FF'+XLS_COLORS.darkGreen); xlBorder(c,'medium'); })();
+  r++;
+
+  ws.getRow(r).height = 8; r++;
+
+  var sumHeaderRow = r;
+  var sumLabels = ['Total Nominal Kotor','Total Zakat Dipotong','Total Gaji Bersih'];
+  var sumFills = [XLS_COLORS.blue, XLS_COLORS.red, XLS_COLORS.darkGreen];
+  sumLabels.forEach(function(label, i){
+    var c = ws.getCell(sumHeaderRow, i+2);
+    c.value = label; c.font = { bold:true, size:9, color:{argb:'FF'+XLS_COLORS.white} }; c.alignment = { horizontal:'center' };
+    xlSetFill(c, 'FF'+sumFills[i]); xlBorder(c,'thin');
+  });
+  r++;
+
+  var sumValueRow = r;
+  var zakatTotal = grandTotal===0 ? '' : Math.round(grandTotal*rate*100)/100;
+  var netTotal = grandTotal===0 ? '' : Math.round(grandTotal*(1-rate)*100)/100;
+  (function(){ var c = ws.getCell(sumValueRow,2); c.value = { formula:'C'+grandRow, result:grandTotal }; c.numFmt='#,##0'; c.font={bold:true,size:13,color:{argb:'FF'+XLS_COLORS.blue}}; c.alignment={horizontal:'center'}; xlSetFill(c,'FF'+XLS_COLORS.white); xlBorder(c,'thin'); })();
+  (function(){ var c = ws.getCell(sumValueRow,3); c.value = { formula:'IF(C'+grandRow+'=0,"",C'+grandRow+'*'+rate+')', result:zakatTotal }; c.numFmt='#,##0'; c.font={bold:true,size:13,color:{argb:'FF'+XLS_COLORS.red}}; c.alignment={horizontal:'center'}; xlSetFill(c,'FF'+XLS_COLORS.white); xlBorder(c,'thin'); })();
+  (function(){ var c = ws.getCell(sumValueRow,4); c.value = { formula:'IF(C'+grandRow+'=0,"",C'+grandRow+'*'+(1-rate)+')', result:netTotal }; c.numFmt='#,##0'; c.font={bold:true,size:13,color:{argb:'FF'+XLS_COLORS.darkGreen}}; c.alignment={horizontal:'center'}; xlSetFill(c,'FF'+XLS_COLORS.white); xlBorder(c,'thin'); })();
+  r++;
+
+  ws.getRow(r).height = 10; r++;
+
+  ws.mergeCells(r,1,r,5);
+  var instr = '📌 Kolom kuning (Nominal) = isi manual. Kolom hijau (Setelah Zakat & Nilai Zakat) = otomatis terhitung.\nDiekspor dari Rekapitulasi Gaji Mobile oleh Hanno pada ' + new Date().toLocaleDateString('id-ID', {day:'numeric',month:'long',year:'numeric'}) + '.';
+  (function(){ var c = ws.getCell(r,1); c.value = instr; c.font = { size:9, color:{argb:'FF555555'} }; c.alignment = { horizontal:'left', wrapText:true }; })();
+  ws.getRow(r).height = 30;
+
+  return wb;
+}
+
+var downloadsApi = null;
+try{
+  if (window.claude && typeof window.claude.use === 'function'){
+    window.claude.use('downloads').then(function(d){ downloadsApi = d; }).catch(function(){});
+  }
+}catch(e){}
+async function downloadBlob(blob, filename){
+  if (downloadsApi){
+    try{
+      await downloadsApi.save({ filename: filename, data: blob });
+      return true;
+    }catch(err){
+      var code = err && err.code;
+      if (code === 'declined') throw new Error('Unduhan dibatalkan');
+      if (code === 'rate_limited') throw new Error('Tunggu sebentar, lalu coba lagi');
+      if (code === 'host_unavailable') throw new Error('Aplikasi ini tidak bisa menyimpan file; buka lewat browser');
+      /* lainnya: coba cara biasa di bawah */
+    }
+  }
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  return true;
+}
+
+async function exportExcel(){
+  closeSheets();
+  showToast('Menyiapkan file Excel…', 'info');
+  try{
+    await loadExcelJS();
+    var wb = await buildWorkbook();
+    var buffer = await wb.xlsx.writeBuffer();
+    var blob = new Blob([buffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var fname = 'rekapitulasi-gaji-' + currentYear() + '.xlsx';
+    await downloadBlob(blob, fname);
+    showToast('Excel berhasil diunduh', 'success');
+  }catch(err){
+    showToast((err && err.message) || 'Gagal mengekspor ke Excel', 'error');
+  }
+}
+
+/* ================================================================
+   JSON EXPORT / IMPORT
+   ================================================================ */
+async function exportJSON(){
+  closeSheets();
+  var payload = {
+    app: APP_ID, version: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
+    meta: state.meta, months: state.months, columnColors: state.columnColors
+  };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+  var fname = 'rekapitulasi-gaji-' + currentYear() + '.json';
+  try{
+    await downloadBlob(blob, fname);
+    showToast('JSON berhasil diunduh', 'success');
+  }catch(err){
+    showToast((err && err.message) || 'Gagal mengunduh JSON', 'error');
+  }
+}
+function openResetConfirm(){
+  var sheet = document.getElementById('actionsSheet');
+  sheet.innerHTML =
+    '<div class="sheet__handle"></div>' +
+    '<p class="sheet__title">Reset semua data?</p>' +
+    '<p class="sheet__subtitle">Seluruh isian tahun ini akan dikosongkan. Masih bisa dibatalkan dengan tombol Undo.</p>' +
+    '<div class="sheet-actions">' +
+      sheetActionHtml('reset-confirm', 'refresh', 'Ya, reset semua', 'Kosongkan seluruh isian', true) +
+      sheetActionHtml('close-sheet', 'close', 'Batal', 'Kembali tanpa perubahan') +
+    '</div>';
+  openSheet('actions');
+}
+function triggerImport(){
+  closeSheets();
+  document.getElementById('jsonFileInput').click();
+}
+function handleImportFile(e){
+  var file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(ev){
+    try{
+      var parsed = JSON.parse(ev.target.result);
+      if (!parsed || !Array.isArray(parsed.months) || !parsed.months.length){
+        throw new Error('Format file tidak dikenali');
+      }
+      var normalized = normalizeState(parsed);
+      replaceState(normalized);
+      renderDynamic();
+      showToast('Data berhasil dimuat dari JSON', 'success');
+    }catch(err){
+      showToast('Gagal memuat file: ' + ((err && err.message) || 'format tidak valid'), 'error');
+    }
+  };
+  reader.onerror = function(){ showToast('Gagal membaca file', 'error'); };
+  reader.readAsText(file);
+}
+
+/* ================================================================
+   NOMINAL INPUT — live currency formatting with cursor preservation
+   ================================================================ */
+function handleNominalInput(input, monthIdx, itemId){
+  var raw = input.value;
+  var selStart = input.selectionStart === null ? raw.length : input.selectionStart;
+  var digitsBeforeCursor = digitsOnly(raw.slice(0, selStart)).length;
+  var digits = digitsOnly(raw);
+  var numValue = clampToInt(digits);
+  var formatted = (numValue === null) ? '' : formatRupiah(numValue);
+  input.value = formatted;
+  var pos = 0, count = 0;
+  while (pos < formatted.length && count < digitsBeforeCursor){
+    if (/[0-9]/.test(formatted[pos])) count++;
+    pos++;
+  }
+  try{ input.setSelectionRange(pos, pos); }catch(e){}
+  setItemNominalSilent(monthIdx, itemId, numValue);
+  patchItemLive(monthIdx, itemId);
+}
+
+/* ================================================================
+   EVENT DELEGATION
+   ================================================================ */
+function onViewRootInput(e){
+  var t = e.target;
+  if (t.matches('[data-field="nominal"]')){
+    handleNominalInput(t, parseInt(t.dataset.month,10), t.dataset.item);
+  }
+}
+function onViewRootChange(e){
+  var t = e.target;
+  var monthIdx = parseInt(t.dataset.month,10);
+  var itemId = t.dataset.item;
+  if (t.matches('[data-field="nominal"]')){
+    pushHistory();
+  } else if (t.matches('[data-field="jenis"]')){
+    commitJenis(monthIdx, itemId, t.value);
+  }
+}
+function onGlobalClick(e){
+  var btn = e.target.closest('[data-action]');
+  if (btn){
+    var action = btn.dataset.action;
+    if (action === 'toggle-month') toggleMonthExpanded(parseInt(btn.dataset.month,10));
+    else if (action === 'add-item') addItem(parseInt(btn.dataset.month,10));
+    else if (action === 'remove-item') removeItem(parseInt(btn.dataset.month,10), btn.dataset.item);
+    else if (action === 'open-color'){
+      if (btn.dataset.targetType === 'item') openColorSheet({ type:'item', monthIdx: parseInt(btn.dataset.month,10), itemId: btn.dataset.item });
+      else openColorSheet({ type:'column', field: btn.dataset.field });
+    }
+    else if (action === 'close-sheet') closeSheets();
+    else if (action === 'save-local') saveNow();
+    else if (action === 'export-excel') exportExcel();
+    else if (action === 'export-json') exportJSON();
+    else if (action === 'import-json') triggerImport();
+    else if (action === 'reset-all') openResetConfirm();
+    else if (action === 'reset-confirm'){ closeSheets(); resetAll(); }
+    return;
+  }
+  var swatch = e.target.closest('[data-swatch]');
+  if (swatch && sheetState.target){
+    var val = swatch.dataset.swatch === 'none' ? null : swatch.dataset.swatch;
+    applyColorToTarget(sheetState.target, val);
+    return;
+  }
+  if (e.target.id === 'sheetBackdrop') closeSheets();
+}
+
+/* ================================================================
+   STATIC LISTENERS (wired once)
+   ================================================================ */
+function attachStaticListeners(){
+  document.getElementById('titleInput').addEventListener('change', function(e){ setTitle(e.target.value || state.meta.title); });
+  document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('redoBtn').addEventListener('click', redo);
+  document.getElementById('viewCardBtn').addEventListener('click', function(){ setView('card'); });
+  document.getElementById('viewTableBtn').addEventListener('click', function(){ setView('table'); });
+  document.getElementById('actionsBtn').addEventListener('click', openActionsSheet);
+  document.getElementById('infoToggle').addEventListener('click', function(){
+    var panel = document.getElementById('infoPanel');
+    panel.classList.toggle('info-panel--open');
+    this.querySelector('.icon:last-child').style.transform = panel.classList.contains('info-panel--open') ? 'rotate(180deg)' : '';
+  });
+  document.getElementById('jsonFileInput').addEventListener('change', handleImportFile);
+
+  var main = document.querySelector('.main');
+  main.addEventListener('input', onViewRootInput);
+  main.addEventListener('change', onViewRootChange);
+
+  document.body.addEventListener('click', onGlobalClick);
+  document.addEventListener('keydown', function(e){
+    var mod = e.ctrlKey || e.metaKey;
+    if (!mod) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return; // let native field undo/redo work while typing
+    var key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey){ e.preventDefault(); undo(); }
+    else if ((key === 'z' && e.shiftKey) || key === 'y'){ e.preventDefault(); redo(); }
+  });
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+function init(){
+  loadPersisted();
+  renderShell();
+  applyTheme(ui.theme);
+  attachStaticListeners();
+  renderDynamic();
+  document.getElementById('app').style.display = '';
+  refreshHistoryButtons();
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>
+
