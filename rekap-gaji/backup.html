@@ -56,18 +56,27 @@ h2{font-size:15px;margin:0 0 4px}
     </div>
 
     <div class="card">
-      <h2>Kirim ke WhatsApp, Email, atau Drive</h2>
-      <button class="primary" id="shareBtn" type="button">Bagikan File Backup</button>
-      <button class="ghost" id="dlBtn" type="button">Unduh File ke HP</button>
-      <p class="muted" id="shareNote">Tekan <b>Bagikan File Backup</b>, lalu pilih WhatsApp (kirim ke nomor sendiri), Gmail, atau Google Drive.</p>
+      <h2>1. Simpan file JSON ke HP</h2>
+      <button class="primary" id="dlBtn" type="button">Simpan File JSON ke HP</button>
+      <p class="muted">File <b id="sFile2">.json</b> tersimpan di folder <b>Download</b>.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Kirim file JSON ke WhatsApp, Email, atau Drive</h2>
+      <button class="ghost" id="shareBtn" type="button" hidden>Bagikan File JSON</button>
+      <ol id="manualSteps">
+        <li><b>WhatsApp:</b> buka chat (mis. nomor sendiri) → 📎 Lampirkan → <b>Dokumen</b> → pilih file <b>.json</b> dari Download → Kirim.</li>
+        <li><b>Gmail:</b> Tulis email → 📎 Lampirkan file → pilih file <b>.json</b> → Kirim ke email sendiri.</li>
+        <li><b>Google Drive:</b> buka Drive → <b>+ Baru</b> → <b>Upload</b> → pilih file <b>.json</b>.</li>
+      </ol>
     </div>
 
     <div class="card">
       <h2>Cara memulihkan di HP baru</h2>
       <ol>
-        <li>Simpan / unduh file backup dari WA, Email, atau Drive.</li>
-        <li>Buka aplikasi Rekap Gaji → <b>Menu</b> → <b>Impor File Backup</b>.</li>
-        <li>Pilih file backup tadi. Data langsung kembali.</li>
+        <li>Unduh file <b>.json</b> dari WhatsApp, Email, atau Drive.</li>
+        <li>Buka aplikasi Rekap Gaji → <b>Menu</b> → <b>Impor JSON dari Perangkat</b>.</li>
+        <li>Pilih file .json tadi. Data langsung kembali.</li>
       </ol>
     </div>
   </div>
@@ -110,16 +119,13 @@ h2{font-size:15px;margin:0 0 4px}
   }
 
   async function share(){
-    // .txt dipakai karena Chrome Android menolak membagikan file .json
-    const file = makeFile('txt', 'text/plain');
-    if (!canShare(file)){ download(); toast('HP ini belum mendukung Bagikan. File diunduh — kirim dari folder Download.'); return; }
+    const file = makeFile('json', 'application/json');
     try{
-      await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji. Pulihkan: Menu → Impor File Backup.' });
-      toast('File backup terkirim');
+      await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji (.json). Pulihkan: Menu → Impor JSON dari Perangkat.' });
+      toast('File JSON terkirim');
     }catch(err){
       if (err && err.name === 'AbortError') return;
-      download();
-      toast('Bagikan gagal. File diunduh — kirim dari folder Download.');
+      toast('Bagikan gagal. Simpan file dulu, lalu lampirkan dari folder Download.');
     }
   }
   function download(){
@@ -128,7 +134,7 @@ h2{font-size:15px;margin:0 0 4px}
     a.href = url; a.download = fileName + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    toast('File tersimpan di folder Download');
+    toast('File JSON tersimpan di folder Download');
   }
 
   async function init(){
@@ -155,13 +161,12 @@ h2{font-size:15px;margin:0 0 4px}
     });
     $('sGross').textContent = rupiah(gross);
     $('sMonths').textContent = filled + ' dari 12';
-    $('sFile').textContent = 'Nama file: ' + fileName;
+    $('sFile').textContent = 'Nama file: ' + fileName + '.json';
+    $('sFile2').textContent = fileName + '.json';
 
-    if (!canShare(makeFile('txt', 'text/plain'))){
-      $('shareBtn').hidden = true;
-      $('dlBtn').className = 'primary';
-      $('shareNote').innerHTML = 'Tekan <b>Unduh File ke HP</b>, lalu buka WhatsApp / Gmail / Drive dan lampirkan file dari folder <b>Download</b>.';
-    }
+    /* Tombol Bagikan hanya muncul bila HP mengizinkan berbagi file .json (mis. iPhone).
+       Chrome Android menolak .json, jadi di sana pakai langkah lampirkan dari folder Download. */
+    if (canShare(makeFile('json', 'application/json'))) $('shareBtn').hidden = false;
     $('okBox').hidden = false;
   }
 
