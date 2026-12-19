@@ -16,9 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -28,7 +28,9 @@ jobs:
           gradle-version: '8.7'
 
       - name: Salin aplikasi web ke assets
-        run: cp rekap-gaji/index.html android-rekap-gaji/app/src/main/assets/index.html
+        run: |
+          mkdir -p android-rekap-gaji/app/src/main/assets
+          cp rekap-gaji/index.html android-rekap-gaji/app/src/main/assets/index.html
 
       - name: Siapkan kunci tanda tangan
         env:
