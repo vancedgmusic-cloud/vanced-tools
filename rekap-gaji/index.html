@@ -828,7 +828,7 @@ function renderShell(){
     '<p style="margin-top:6px;">➕ Tambah item pemasukan baru di bagian bawah tiap bulan &mdash; tidak perlu atur rumus, total terhitung otomatis.</p>' +
     '<p style="margin-top:6px;">🎨 Tap ikon kuas pada tiap baris untuk beri warna. Di tampilan tabel, tap ikon kuas pada judul kolom untuk mewarnai satu kolom penuh.</p>' +
     '<p style="margin-top:6px;">💾 Data tersimpan otomatis di perangkat ini. Tap <b>Simpan ke Perangkat</b> di menu untuk simpan manual, atau <b>Ekspor JSON</b> untuk cadangan yang bisa dimuat ulang kapan saja.</p>' +
-    '<p style="margin-top:6px;">📲 <b>Backup aman bila HP rusak/hilang:</b> Menu → <b>Simpan JSON ke Perangkat</b>, lalu kirim file .json dari folder Download ke WhatsApp (nomor sendiri), Email, atau Google Drive — atau pakai <b>Kirim File JSON ke WA / Email / Drive</b>. Di HP baru: Menu → <b>Impor JSON dari Perangkat</b>, pilih file tersebut.</p>';
+    '<p style="margin-top:6px;">📲 <b>Backup aman bila HP rusak/hilang:</b> Menu → <b>Simpan JSON ke Perangkat</b>, atau pakai <b>Bagikan File Backup</b> untuk langsung mengirim ke WhatsApp (nomor sendiri), Gmail, atau Google Drive. Di HP baru: Menu → <b>Impor JSON dari Perangkat</b>, pilih file tersebut.</p>';
 }
 
 /* ================================================================
@@ -1235,8 +1235,8 @@ function openActionsSheet(){
       '<div class="sheet-divider"></div>' +
       '<p class="sheet-group">Backup &amp; Restore (jika HP rusak / hilang)</p>' +
       sheetActionHtml('export-json', 'file', 'Simpan JSON ke Perangkat', 'Unduh file backup .json ke HP (folder Download)') +
-      sheetActionHtml('import-json', 'upload', 'Impor JSON dari Perangkat', 'Pulihkan data dari file backup .json') +
-      sheetActionHtml('backup-share', 'share', 'Kirim File JSON ke WA / Email / Drive', 'Bagikan file backup langsung dari HP') +
+      sheetActionHtml('import-json', 'upload', 'Impor JSON dari Perangkat', 'Pulihkan data dari file backup (.json / .txt)') +
+      sheetActionHtml('backup-share', 'share', 'Bagikan File Backup', 'Langsung ke WhatsApp, Gmail, Drive, dll.') +
       sheetActionHtml('backup-wa', 'wa', 'Backup Teks ke WhatsApp', 'Kirim kode backup sebagai pesan teks') +
       sheetActionHtml('backup-email', 'mail', 'Backup Teks ke Email', 'Kirim kode backup sebagai isi email') +
       sheetActionHtml('backup-copy', 'copy', 'Salin Kode Backup', 'Salin lalu tempel di mana saja') +
@@ -1614,26 +1614,20 @@ function openBackupPage(code){
 async function backupShareFile(){
   var cached = backupCache.code;
   closeSheets();
-  /* Di dalam frame (versi Apps Script): buka halaman pembantu di tab baru */
-  if (isInFrame()){
-    openBackupPage(cached || await getBackupCode());
-    showToast('Halaman backup dibuka di tab baru', 'info');
-    return;
-  }
+  /* Satu ketuk: langsung buka menu Bagikan HP (WA, Gmail, Drive, …).
+     Chrome Android menolak file .json, jadi isi JSON dikirim sebagai .txt — tetap bisa diimpor. */
   var json = JSON.stringify(backupPayloadSlim(), null, 2);
-  var jsonFile = new File([json], backupFileName() + '.json', { type:'application/json' });
-  var okJson = false;
-  try{ okJson = !!(navigator.canShare && navigator.canShare({ files:[jsonFile] })); }catch(e){}
-  if (okJson){
+  var file = new File([json], backupFileName() + '.txt', { type:'text/plain' });
+  if (canShareTxt()){
     try{
-      await navigator.share({ files: [jsonFile], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji (.json). Pulihkan: Menu → Impor JSON dari Perangkat.' });
-      showToast('File JSON terkirim', 'success');
+      await navigator.share({ files: [file], title: 'Backup Rekap Gaji' });
+      showToast('File backup terkirim', 'success');
       return;
     }catch(err){
       if (err && err.name === 'AbortError') return;
+      /* lainnya (mis. diblokir frame Apps Script): pakai halaman backup */
     }
   }
-  /* HP yang menolak berbagi .json langsung (mis. Chrome Android): buka halaman backup */
   openBackupPage(cached || await getBackupCode());
 }
 async function backupCopy(){

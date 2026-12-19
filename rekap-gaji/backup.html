@@ -56,27 +56,18 @@ h2{font-size:15px;margin:0 0 4px}
     </div>
 
     <div class="card">
-      <h2>1. Simpan file JSON ke HP</h2>
-      <button class="primary" id="dlBtn" type="button">Simpan File JSON ke HP</button>
-      <p class="muted">File <b id="sFile2">.json</b> tersimpan di folder <b>Download</b>.</p>
-    </div>
-
-    <div class="card">
-      <h2>2. Kirim file JSON ke WhatsApp, Email, atau Drive</h2>
-      <button class="ghost" id="shareBtn" type="button" hidden>Bagikan File JSON</button>
-      <ol id="manualSteps">
-        <li><b>WhatsApp:</b> buka chat (mis. nomor sendiri) → 📎 Lampirkan → <b>Dokumen</b> → pilih file <b>.json</b> dari Download → Kirim.</li>
-        <li><b>Gmail:</b> Tulis email → 📎 Lampirkan file → pilih file <b>.json</b> → Kirim ke email sendiri.</li>
-        <li><b>Google Drive:</b> buka Drive → <b>+ Baru</b> → <b>Upload</b> → pilih file <b>.json</b>.</li>
-      </ol>
+      <h2>Kirim ke WhatsApp, Email, atau Drive</h2>
+      <button class="primary" id="shareBtn" type="button">Bagikan File Backup</button>
+      <p class="muted" id="shareNote">Tekan tombol di atas, lalu pilih WhatsApp, Gmail, Drive, atau aplikasi lain.</p>
+      <button class="ghost" id="dlBtn" type="button">Simpan File JSON ke HP</button>
     </div>
 
     <div class="card">
       <h2>Cara memulihkan di HP baru</h2>
       <ol>
-        <li>Unduh file <b>.json</b> dari WhatsApp, Email, atau Drive.</li>
+        <li>Unduh file backup dari WhatsApp, Email, atau Drive.</li>
         <li>Buka aplikasi Rekap Gaji → <b>Menu</b> → <b>Impor JSON dari Perangkat</b>.</li>
-        <li>Pilih file .json tadi. Data langsung kembali.</li>
+        <li>Pilih file backup tadi (.txt atau .json). Data langsung kembali.</li>
       </ol>
     </div>
   </div>
@@ -119,13 +110,15 @@ h2{font-size:15px;margin:0 0 4px}
   }
 
   async function share(){
-    const file = makeFile('json', 'application/json');
+    // Chrome Android menolak berbagi .json, jadi isi JSON dikirim sebagai file .txt.
+    const file = makeFile('txt', 'text/plain');
+    if (!canShare(file)){ download(); return; }
     try{
-      await navigator.share({ files: [file], title: 'Backup Rekap Gaji', text: 'File backup Rekap Gaji (.json). Pulihkan: Menu → Impor JSON dari Perangkat.' });
-      toast('File JSON terkirim');
+      await navigator.share({ files: [file], title: 'Backup Rekap Gaji' });
+      toast('File backup terkirim');
     }catch(err){
       if (err && err.name === 'AbortError') return;
-      toast('Bagikan gagal. Simpan file dulu, lalu lampirkan dari folder Download.');
+      download();
     }
   }
   function download(){
@@ -161,12 +154,13 @@ h2{font-size:15px;margin:0 0 4px}
     });
     $('sGross').textContent = rupiah(gross);
     $('sMonths').textContent = filled + ' dari 12';
-    $('sFile').textContent = 'Nama file: ' + fileName + '.json';
-    $('sFile2').textContent = fileName + '.json';
+    $('sFile').textContent = 'Nama file: ' + fileName;
 
-    /* Tombol Bagikan hanya muncul bila HP mengizinkan berbagi file .json (mis. iPhone).
-       Chrome Android menolak .json, jadi di sana pakai langkah lampirkan dari folder Download. */
-    if (canShare(makeFile('json', 'application/json'))) $('shareBtn').hidden = false;
+    if (!canShare(makeFile('txt', 'text/plain'))){
+      $('shareBtn').hidden = true;
+      $('shareNote').textContent = 'Browser ini tidak punya menu Bagikan. Simpan file, lalu lampirkan dari folder Download.';
+      $('dlBtn').className = 'primary';
+    }
     $('okBox').hidden = false;
   }
 
