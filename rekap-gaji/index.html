@@ -396,6 +396,7 @@ tfoot td{background:var(--brand-fill); color:var(--brand-fill-ink); font-weight:
 }
 .info-panel--open{display:block;}
 .info-panel b{color:var(--ink);}
+.cloud-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#9aa0a6}.cloud-dot--synced{background:#1f9d55}.cloud-dot--saving,.cloud-dot--connecting{background:#e0a100}.cloud-dot--offline{background:#d93025}
 .autosave-line{font-size:11.5px; color:var(--ink-faint); margin-top:16px; display:flex; align-items:center; justify-content:center; gap:5px;}
 .credit-line{font-family:var(--font-accent); font-style:italic; font-size:14px; color:var(--ink-faint); margin-top:5px; letter-spacing:.01em;}
 .credit-line b{font-weight:600; color:var(--ink-soft);}
@@ -648,8 +649,108 @@ function persistNow(){
     ui.lastSavedAt = new Date();
     updateAutosaveLine();
   }catch(e){ /* storage unavailable — fail silently, app still works in-memory */ }
+  cloudQueue();
 }
 var persistDebounced = debounce(persistNow, 500);
+
+/* ---------------- CLOUD SYNC (satu data bersama, Google Sheet via Apps Script) ---------------- */
+var CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyQFhK9jqJRWyULpIl0ynSVxXMZglFm4yDTbp61sVXx9_ksysKxb3ZRl6hKNILATQ54rA/exec';
+var CLOUD_VER_KEY = 'rekap_gaji_cloud_v1';
+var cloud = { version: 0, lastJson: null, status: 'connecting', busy: false, dirty: false, timer: null, ready: false };
+(function(){ try{ var c = JSON.parse(localStorage.getItem(CLOUD_VER_KEY) || '{}'); cloud.version = c.version || 0; cloud.lastJson = c.lastJson || null; }catch(e){} })();
+function cloudRemember(){ try{ localStorage.setItem(CLOUD_VER_KEY, JSON.stringify({ version: cloud.version, lastJson: cloud.lastJson })); }catch(e){} }
+function hasGas(){ return typeof google !== 'undefined' && google.script && google.script.run; }
+function cloudCall(action, body){
+  if (hasGas()){
+    return new Promise(function(res, rej){
+      var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+      if (action === 'save') r.apiSave(body); else r.apiGet();
+    });
+  }
+  var opt = action === 'save'
+    ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'save' }, body)) }
+    : { method: 'GET' };
+  var url = action === 'save' ? CLOUD_URL : CLOUD_URL + '?api=get&t=' + Date.now();
+  return fetch(url, opt).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function setCloudStatus(st){ cloud.status = st; updateAutosaveLine(); }
+function deviceLabel(){ var ua = navigator.userAgent || ''; var m = ua.match(/;\s*([^;)]+)\sBuild\//); return (m ? m[1] : (/(Android|iPhone|iPad|Windows|Mac)/.exec(ua) || ['Perangkat'])[0]).slice(0, 40); }
+function cloudApplyRemote(res){
+  if (!res || !res.state || !Array.isArray(res.state.months)) return false;
+  state = normalizeState(res.state);
+  cloud.version = res.version;
+  cloud.lastJson = JSON.stringify(state);
+  cloud.dirty = false;
+  cloudRemember();
+  historyStack = [clone(state)]; historyIndex = 0;
+  refreshHistoryButtons();
+  renderDynamic();
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify({ app: APP_ID, version: SCHEMA_VERSION, savedAt: new Date().toISOString(), state: state, ui: { view: ui.view, theme: ui.theme } })); }catch(e){}
+  return true;
+}
+function cloudQueue(){
+  if (!cloud.ready) return;
+  if (JSON.stringify(state) === cloud.lastJson) return;
+  cloud.dirty = true;
+  setCloudStatus('saving');
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(cloudPush, 900);
+}
+function cloudPush(){
+  if (cloud.busy){ clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudPush, 700); return; }
+  var json = JSON.stringify(state);
+  if (json === cloud.lastJson){ cloud.dirty = false; setCloudStatus('synced'); return; }
+  cloud.busy = true; setCloudStatus('saving');
+  cloudCall('save', { baseVersion: cloud.version, state: JSON.parse(json), device: deviceLabel() }).then(function(res){
+    cloud.busy = false;
+    if (res && res.ok){
+      cloud.version = res.version; cloud.lastJson = json;
+      cloud.dirty = JSON.stringify(state) !== json;
+      cloudRemember();
+      setCloudStatus(cloud.dirty ? 'saving' : 'synced');
+      if (cloud.dirty) cloudQueue();
+    } else if (res && res.conflict){
+      cloudApplyRemote(res);
+      setCloudStatus('synced');
+      showToast('Data baru saja diubah dari HP lain — sudah dimuat. Silakan ulangi perubahan terakhir Anda.', 'info');
+    } else {
+      setCloudStatus('offline');
+      clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudPush, 8000);
+    }
+  }).catch(function(){
+    cloud.busy = false; setCloudStatus('offline');
+    clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudPush, 8000);
+  });
+}
+function cloudPull(first){
+  if (cloud.busy || cloud.dirty) return Promise.resolve();
+  cloud.busy = true;
+  return cloudCall('get').then(function(res){
+    cloud.busy = false;
+    if (!res || !res.ok){ setCloudStatus('offline'); return; }
+    cloud.ready = true;
+    if (!res.state){
+      // Belum ada data online: unggah data di HP ini sebagai data awal
+      cloud.version = res.version || 0; cloud.lastJson = null;
+      if (monthsFilled(state) > 0){ cloudQueue(); } else { cloud.lastJson = JSON.stringify(state); setCloudStatus('synced'); }
+      return;
+    }
+    if (res.version !== cloud.version || JSON.stringify(normalizeState(res.state)) !== JSON.stringify(state)){
+      var changed = cloud.version !== 0 && res.version !== cloud.version;
+      cloudApplyRemote(res);
+      if (changed && !first) showToast('Data diperbarui dari HP lain', 'info');
+    }
+    setCloudStatus('synced');
+  }).catch(function(){ cloud.busy = false; setCloudStatus('offline'); });
+}
+function monthsFilled(st){ return st.months.filter(monthHasData).length; }
+function cloudInit(){
+  setCloudStatus('connecting');
+  cloudPull(true);
+  setInterval(function(){ if (document.visibilityState === 'visible') cloudPull(false); }, 12000);
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') cloudPull(false); });
+  window.addEventListener('online', function(){ if (cloud.dirty) cloudPush(); else cloudPull(false); });
+}
 function saveNow(){
   closeSheets();
   persistNow();
@@ -1137,11 +1238,14 @@ function toggleMonthExpanded(idx){
 function updateAutosaveLine(){
   var el = document.getElementById('autosaveLine');
   if (!el) return;
-  if (ui.lastSavedAt){
-    el.innerHTML = icon('cloud','icon-sm') + ' Tersimpan otomatis &middot; ' + nowTimeLabel();
-  } else {
-    el.innerHTML = icon('cloud','icon-sm') + ' Perubahan disimpan otomatis di perangkat ini';
-  }
+  var st = (typeof cloud !== 'undefined') ? cloud.status : 'connecting';
+  var txt = {
+    connecting: 'Menghubungkan ke data online…',
+    saving: 'Menyimpan ke online…',
+    synced: 'Online &middot; data sama di semua HP' + (ui.lastSavedAt ? ' &middot; ' + nowTimeLabel() : ''),
+    offline: 'Offline &middot; tersimpan di HP ini, akan dikirim saat online'
+  }[st];
+  el.innerHTML = '<span class="cloud-dot cloud-dot--' + st + '"></span>' + icon('cloud','icon-sm') + ' ' + txt;
 }
 
 /* ================================================================
@@ -1244,7 +1348,7 @@ function openActionsSheet(){
       '<div class="sheet-divider"></div>' +
       sheetActionHtml('export-excel', 'sheet', 'Ekspor ke Excel', 'Unduh sebagai file .xlsx dengan rumus & warna') +
       '<div class="sheet-divider"></div>' +
-      sheetActionHtml('reset-all', 'refresh', 'Reset Semua Data', 'Kosongkan seluruh isian tahun ini', true) +
+      sheetActionHtml('reset-all', 'refresh', 'Reset Semua Data', 'Kosongkan seluruh isian (berlaku di semua HP)', true) +
     '</div>';
   openSheet('actions');
   prepareBackup();
@@ -1717,7 +1821,7 @@ function openResetConfirm(){
     '<p class="sheet__title">Reset semua data?</p>' +
     '<p class="sheet__subtitle">Seluruh isian tahun ini akan dikosongkan. Masih bisa dibatalkan dengan tombol Undo.</p>' +
     '<div class="sheet-actions">' +
-      sheetActionHtml('reset-confirm', 'refresh', 'Ya, reset semua', 'Kosongkan seluruh isian', true) +
+      sheetActionHtml('reset-confirm', 'refresh', 'Ya, reset semua', 'Data online ikut kosong di semua HP', true) +
       sheetActionHtml('close-sheet', 'close', 'Batal', 'Kembali tanpa perubahan') +
     '</div>';
   openSheet('actions');
@@ -1870,6 +1974,7 @@ function init(){
   renderDynamic();
   document.getElementById('app').style.display = '';
   refreshHistoryButtons();
+  cloudInit();
 }
 document.addEventListener('DOMContentLoaded', init);
 </script>
