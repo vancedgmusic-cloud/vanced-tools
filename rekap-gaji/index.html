@@ -722,6 +722,10 @@ function cloudPush(){
     clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudPush, 8000);
   });
 }
+function isTyping(){
+  var el = document.activeElement;
+  return !!(el && el.matches && el.matches('input[data-field]'));
+}
 function cloudPull(first){
   if (cloud.busy || cloud.dirty) return Promise.resolve();
   cloud.busy = true;
@@ -729,12 +733,16 @@ function cloudPull(first){
     cloud.busy = false;
     if (!res || !res.ok){ setCloudStatus('offline'); return; }
     cloud.ready = true;
+    // Perubahan di HP ini yang belum terkirim tidak boleh ditimpa: kirim dulu
+    if (res.state && cloud.lastJson !== null && JSON.stringify(state) !== cloud.lastJson){ cloudQueue(); return; }
     if (!res.state){
       // Belum ada data online: unggah data di HP ini sebagai data awal
       cloud.version = res.version || 0; cloud.lastJson = null;
       if (monthsFilled(state) > 0){ cloudQueue(); } else { cloud.lastJson = JSON.stringify(state); setCloudStatus('synced'); }
       return;
     }
+    // Sedang mengetik: jangan gambar ulang layar, cek lagi pada putaran berikutnya
+    if (isTyping() && !first){ setCloudStatus('synced'); return; }
     if (res.version !== cloud.version || JSON.stringify(normalizeState(res.state)) !== JSON.stringify(state)){
       var changed = cloud.version !== 0 && res.version !== cloud.version;
       cloudApplyRemote(res);
@@ -1882,6 +1890,7 @@ function onViewRootInput(e){
   var t = e.target;
   if (t.matches('[data-field="nominal"]')){
     handleNominalInput(t, parseInt(t.dataset.month,10), t.dataset.item);
+    persistDebounced();
   }
 }
 function onViewRootChange(e){
