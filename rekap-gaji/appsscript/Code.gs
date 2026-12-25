@@ -63,7 +63,7 @@ function apiGet() {
   try {
     var d = book_().getSheetByName('Data');
     var v = Number(d.getRange('A1').getValue()) || 0;
-    var raw = String(d.getRange('A2').getValue() || '');
+    var raw = joinChunks_(d.getRange('A2:J2').getValues()[0]);
     var state = null;
     if (raw) { try { state = JSON.parse(raw); } catch (err) { state = null; } }
     return { ok: true, version: v, savedAt: String(d.getRange('B1').getValue() || ''), state: state };
@@ -87,15 +87,24 @@ function apiSave(body) {
     }
     var state = body.state;
     if (!state || !Array.isArray(state.months)) return { ok: false, error: 'Data tidak valid' };
+    // Aplikasi versi lama tidak mengirim catatan pemakaian: pertahankan yang sudah tersimpan
+    if (!Array.isArray(state.usage)) {
+      var old = apiGet();
+      if (!old.ok) return old;
+      if (old.state && Array.isArray(old.state.usage)) state.usage = old.state.usage;
+    }
     var text = JSON.stringify(state);
-    if (text.length > 45000) return { ok: false, error: 'Data terlalu besar' };
+    if (text.length > 400000) return { ok: false, error: 'Data terlalu besar' };
+    var chunks = splitChunks_(text);
     var next = cur + 1;
     var now = new Date();
     var stamp = Utilities.formatDate(now, 'Asia/Makassar', 'yyyy-MM-dd HH:mm:ss');
     d.getRange('A1:B1').setValues([[next, stamp]]);
-    d.getRange('A2').setValue(text);
+    var row = chunks.slice();
+    while (row.length < 10) row.push('');
+    d.getRange('A2:J2').setValues([row]);
     var h = ss.getSheetByName('Riwayat');
-    h.appendRow([stamp, next, grossOf_(state), String(body.device || '').slice(0, 60), text]);
+    h.appendRow([stamp, next, grossOf_(state), String(body.device || '').slice(0, 60)].concat(chunks));
     var extra = h.getLastRow() - 1 - MAX_HISTORY_ROWS;
     if (extra > 0) h.deleteRows(2, extra);
     return { ok: true, version: next, savedAt: stamp };
@@ -104,6 +113,17 @@ function apiSave(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* Satu sel Sheet maksimal 50.000 karakter: data besar dipecah ke beberapa sel.
+   Potongan lanjutan diberi awalan "~" agar tidak dibaca sebagai rumus/angka. */
+function splitChunks_(text) {
+  var out = [];
+  for (var i = 0; i < text.length; i += 45000) out.push((i ? '~' : '') + text.slice(i, i + 45000));
+  return out;
+}
+function joinChunks_(cells) {
+  return cells.map(function (c, i) { c = String(c || ''); return i && c.charAt(0) === '~' ? c.slice(1) : c; }).join('');
 }
 
 function grossOf_(state) {

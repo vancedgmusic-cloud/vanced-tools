@@ -416,6 +416,47 @@ tfoot td{background:var(--brand-fill); color:var(--brand-fill-ink); font-weight:
   .summary{grid-template-columns:1fr 1fr;}
   .summary__card--net{grid-column:1 / -1;}
 }
+
+/* ---------------- Pemakaian saldo zakat ---------------- */
+.ledger{margin-top:22px;}
+.ledger__stats{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;}
+.ledger__stat{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:10px 12px; min-width:0;}
+.ledger__stat span{display:block; font-size:11px; font-weight:600; color:var(--ink-soft);}
+.ledger__stat b{display:block; font-size:15px; margin-top:3px; overflow-wrap:anywhere;}
+.ledger__stat--keluar b{color:var(--red);}
+.ledger__stat--sisa{border-color:var(--brand-line);}
+.ledger__stat--sisa b{color:var(--brand-soft-ink);}
+.ledger .ledger--minus{color:var(--red);}
+.ledger__table, .ledger__table tbody{display:block; width:100%;}
+.ledger__table thead{display:none;}
+.ledger__table tr{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:10px; margin-bottom:10px;}
+.ledger__table td{display:block; min-width:0;}
+.ledger__table td::before{content:attr(data-label); display:block; font-size:10px; font-weight:700; text-transform:uppercase; color:var(--ink-faint); margin-bottom:3px;}
+.ledger__table td.ledger__wide, .ledger__table td.ledger__del{grid-column:1 / -1;}
+.ledger__table td.ledger__del{display:flex; justify-content:flex-end;}
+.ledger__saldo{font-weight:800; font-size:14px;}
+.ledger__input{width:100%; min-width:0; height:40px; padding:0 9px; font:inherit; font-size:14px; color:var(--ink); background:var(--surface-alt); border:1px solid var(--border); border-radius:8px;}
+.ledger__input--money{background:var(--input-bg); border-color:var(--input-border); color:var(--input-ink); font-weight:700;}
+.ledger__input:focus{outline:none; border-color:var(--brand-line);}
+.ledger__add{display:flex; gap:8px;}
+.ledger__add .tbtn{flex:1; justify-content:center; height:44px;}
+.ledger__note{font-size:11.5px; color:var(--ink-soft); margin-top:8px;}
+.ledger__table td .ledger__input + .ledger__input{margin-top:6px;}
+@media (min-width:700px){
+  .ledger__stats{grid-template-columns:repeat(4,1fr);}
+  .ledger__scroll{overflow-x:auto;}
+  .ledger__table{display:table; border-collapse:collapse; table-layout:fixed;}
+  .ledger__table thead{display:table-header-group;}
+  .ledger__table tbody{display:table-row-group;}
+  .ledger__table tr{display:table-row;}
+  .ledger__table th{font-size:11px; text-align:left; color:var(--ink-soft); padding:6px 4px;}
+  .ledger__table th:nth-child(1), .ledger__table th:nth-child(5){width:104px;}
+  .ledger__table th:nth-child(2), .ledger__table th:nth-child(3){width:148px;}
+  .ledger__table th:nth-child(6){width:40px;}
+  .ledger__table td, .ledger__table td.ledger__del{display:table-cell; vertical-align:middle; padding:8px 4px; border-top:1px solid var(--border);}
+  .ledger__table td::before{display:none;}
+  .ledger__table .ledger__saldo{font-size:12.5px;}
+}
 </style>
 </head>
 <body data-theme="light">
@@ -568,7 +609,8 @@ function createDefaultState(){
         ]
       };
     }),
-    columnColors: { jenis:null, nominal:null }
+    columnColors: { jenis:null, nominal:null },
+    usage: []
   };
 }
 
@@ -738,7 +780,7 @@ function cloudPull(first){
     if (!res.state){
       // Belum ada data online: unggah data di HP ini sebagai data awal
       cloud.version = res.version || 0; cloud.lastJson = null;
-      if (monthsFilled(state) > 0){ cloudQueue(); } else { cloud.lastJson = JSON.stringify(state); setCloudStatus('synced'); }
+      if (monthsFilled(state) > 0 || state.usage.length){ cloudQueue(); } else { cloud.lastJson = JSON.stringify(state); setCloudStatus('synced'); }
       return;
     }
     // Sedang mengetik: jangan gambar ulang layar, cek lagi pada putaran berikutnya
@@ -754,6 +796,8 @@ function cloudPull(first){
 function monthsFilled(st){ return st.months.filter(monthHasData).length; }
 function cloudInit(){
   setCloudStatus('connecting');
+  // samakan bentuk data tersimpan dari versi aplikasi sebelumnya
+  try{ if (cloud.lastJson) cloud.lastJson = JSON.stringify(normalizeState(JSON.parse(cloud.lastJson))); }catch(e){ cloud.lastJson = null; }
   cloudPull(true);
   setInterval(function(){ if (document.visibilityState === 'visible') cloudPull(false); }, 12000);
   document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') cloudPull(false); });
@@ -812,7 +856,107 @@ function normalizeState(raw){
       })
     };
   });
+  out.usage = (Array.isArray(raw.usage) ? raw.usage : []).map(function(u){
+    var num = function(v){ return (typeof v === 'number' && !isNaN(v)) ? v : null; };
+    var str = function(v){ return typeof v === 'string' ? v : ''; };
+    return { id: u.id || uid(), tglKeluar: str(u.tglKeluar), keluar: num(u.keluar), tglMasuk: str(u.tglMasuk), masuk: num(u.masuk), ket: str(u.ket) };
+  });
   return out;
+}
+
+/* ================================================================
+   PEMAKAIAN SALDO ZAKAT
+   Saldo awal = total zakat dari rekap gaji; akhir = awal + pemasukan - pengeluaran
+   ================================================================ */
+function todayIso(){ var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function rupiahSigned(n){ n = Math.round(n); return (n < 0 ? '-Rp ' : 'Rp ') + formatRupiah(Math.abs(n)); }
+function ledger(st){
+  var saldo = grandZakatAmt(st), masuk = 0, keluar = 0;
+  var rows = st.usage.map(function(u){
+    var awal = saldo;
+    masuk += u.masuk || 0; keluar += u.keluar || 0;
+    saldo = awal + (u.masuk || 0) - (u.keluar || 0);
+    return { u: u, awal: awal, akhir: saldo };
+  });
+  return { rows: rows, zakat: grandZakatAmt(st), masuk: masuk, keluar: keluar, sisa: saldo };
+}
+function ledgerInput(u, field, label, type){
+  var v = u[field];
+  var attrs = 'data-field="u-' + field + '" data-id="' + escapeHtml(u.id) + '" aria-label="' + label + '"';
+  if (type === 'date') return '<input type="date" class="ledger__input" ' + attrs + ' value="' + escapeHtml(v) + '">';
+  if (type === 'money') return '<input type="text" inputmode="numeric" autocomplete="off" class="ledger__input ledger__input--money tabular" placeholder="Rp 0" ' + attrs + ' value="' + (v === null ? '' : formatRupiah(v)) + '">';
+  return '<input type="text" class="ledger__input" placeholder="Untuk apa / dari mana" ' + attrs + ' value="' + escapeHtml(v) + '">';
+}
+function renderLedger(){
+  var el = document.getElementById('ledgerSection');
+  if (!el) return;
+  var L = ledger(state);
+  var stat = function(key, label){ return '<div class="ledger__stat ledger__stat--' + key + '"><span>' + label + '</span><b class="tabular" data-ledger="' + key + '"></b></div>'; };
+  var rows = L.rows.map(function(r){
+    var u = r.u;
+    return '<tr data-row="' + escapeHtml(u.id) + '">' +
+      '<td data-label="Awal saldo" class="ledger__saldo tabular" data-awal></td>' +
+      '<td data-label="Pengeluaran">' + ledgerInput(u,'tglKeluar','Tanggal pengeluaran','date') + ledgerInput(u,'keluar','Nominal pengeluaran','money') + '</td>' +
+      '<td data-label="Pemasukan">' + ledgerInput(u,'tglMasuk','Tanggal pemasukan','date') + ledgerInput(u,'masuk','Nominal pemasukan','money') + '</td>' +
+      '<td data-label="Keterangan" class="ledger__wide">' + ledgerInput(u,'ket','Keterangan','text') + '</td>' +
+      '<td data-label="Akhir saldo" class="ledger__saldo tabular" data-akhir></td>' +
+      '<td class="ledger__del"><button class="tbtn" data-action="usage-remove" data-id="' + escapeHtml(u.id) + '" aria-label="Hapus baris">' + icon('trash','icon-sm') + '</button></td>' +
+    '</tr>';
+  }).join('');
+  el.innerHTML =
+    '<div class="section-label">Pemakaian Saldo Zakat <span style="opacity:.55;font-weight:600;">&middot; ' + L.rows.length + ' catatan</span></div>' +
+    '<div class="ledger__stats">' + stat('zakat','Zakat terkumpul') + stat('masuk','Pemasukan lain') + stat('keluar','Terpakai') + stat('sisa','Sisa saldo') + '</div>' +
+    (L.rows.length ? '<div class="ledger__scroll"><table class="ledger__table"><thead><tr><th>Awal Saldo</th><th>Pengeluaran</th><th>Pemasukan</th><th>Keterangan</th><th>Akhir Saldo</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<p class="empty-month">Belum ada catatan pemakaian.</p>') +
+    '<div class="ledger__add">' +
+      '<button class="tbtn tbtn--pill" data-action="usage-add-out">' + icon('plus','icon-sm') + '<span>Pengeluaran</span></button>' +
+      '<button class="tbtn tbtn--pill" data-action="usage-add-in">' + icon('plus','icon-sm') + '<span>Pemasukan lain</span></button>' +
+    '</div>' +
+    '<p class="ledger__note">Zakat dari rekap gaji sudah dihitung otomatis. Isi "Pemasukan lain" hanya untuk dana di luar rekap, agar tidak terhitung dua kali.</p>';
+  patchLedger();
+}
+function patchLedger(){
+  var el = document.getElementById('ledgerSection');
+  if (!el) return;
+  var L = ledger(state);
+  ['zakat','masuk','keluar','sisa'].forEach(function(k){
+    var n = el.querySelector('[data-ledger="' + k + '"]');
+    if (n){ n.textContent = rupiahSigned(L[k]); n.classList.toggle('ledger--minus', L[k] < 0); }
+  });
+  var trs = el.querySelectorAll('tr[data-row]');
+  L.rows.forEach(function(r, i){
+    if (!trs[i]) return;
+    [['[data-awal]', r.awal], ['[data-akhir]', r.akhir]].forEach(function(p){
+      var c = trs[i].querySelector(p[0]);
+      c.textContent = rupiahSigned(p[1]); c.classList.toggle('ledger--minus', p[1] < 0);
+    });
+  });
+}
+function addUsage(kind){
+  var t = todayIso();
+  state.usage.push({ id: uid(), tglKeluar: kind === 'out' ? t : '', keluar: null, tglMasuk: kind === 'in' ? t : '', masuk: null, ket: '' });
+  pushHistory();
+  renderLedger();
+}
+function removeUsage(id){
+  state.usage = state.usage.filter(function(u){ return u.id !== id; });
+  pushHistory();
+  renderLedger();
+  showToast('Catatan dihapus (bisa dibatalkan dengan Undo)', 'info');
+}
+function handleUsageInput(input){
+  var field = input.dataset.field.slice(2);
+  var u = state.usage.filter(function(x){ return x.id === input.dataset.id; })[0];
+  if (!u) return;
+  if (field === 'masuk' || field === 'keluar'){
+    var n = clampToInt(digitsOnly(input.value));
+    input.value = n === null ? '' : formatRupiah(n);
+    u[field] = n;
+  } else {
+    u[field] = input.value;
+  }
+  patchLedger();
+  persistDebounced();
 }
 
 /* ---------------- MUTATIONS ---------------- */
@@ -873,7 +1017,9 @@ function replaceState(newState){
   persistNow();
 }
 function resetAll(){
+  var usage = state.usage;
   state = createDefaultState();
+  state.usage = usage;
   historyStack = [clone(state)];
   historyIndex = 0;
   refreshHistoryButtons();
@@ -918,6 +1064,7 @@ function renderShell(){
       '<main class="main">' +
         '<div class="section-label" id="sectionLabel"></div>' +
         '<div id="viewRoot"></div>' +
+        '<section class="ledger" id="ledgerSection"></section>' +
       '</main>' +
 
       '<footer class="app-footer">' +
@@ -937,6 +1084,7 @@ function renderShell(){
     '<p style="margin-top:6px;">➕ Tambah item pemasukan baru di bagian bawah tiap bulan &mdash; tidak perlu atur rumus, total terhitung otomatis.</p>' +
     '<p style="margin-top:6px;">🎨 Tap ikon kuas pada tiap baris untuk beri warna. Di tampilan tabel, tap ikon kuas pada judul kolom untuk mewarnai satu kolom penuh.</p>' +
     '<p style="margin-top:6px;">💾 Data tersimpan otomatis di perangkat ini. Tap <b>Simpan ke Perangkat</b> di menu untuk simpan manual, atau <b>Ekspor JSON</b> untuk cadangan yang bisa dimuat ulang kapan saja.</p>' +
+    '<p style="margin-top:6px;">💰 <b>Pemakaian Saldo Zakat</b> (bagian bawah): catat tiap pengeluaran; sisa saldo dihitung otomatis dari total zakat.</p>' +
     '<p style="margin-top:6px;">📲 <b>Backup aman bila HP rusak/hilang:</b> Menu → <b>Simpan JSON ke Perangkat</b>, atau pakai <b>Bagikan File Backup</b> untuk langsung mengirim ke WhatsApp (nomor sendiri), Gmail, atau Google Drive. Di HP baru: Menu → <b>Impor JSON dari Perangkat</b>, pilih file tersebut.</p>';
 }
 
@@ -952,6 +1100,7 @@ function renderDynamic(){
   renderSummary();
   renderViewRoot();
   renderSectionLabel();
+  renderLedger();
   refreshHistoryButtons();
   refreshViewButtons();
   refreshThemeButton();
@@ -1531,7 +1680,32 @@ async function buildWorkbook(){
   (function(){ var c = ws.getCell(r,1); c.value = instr; c.font = { size:9, color:{argb:'FF555555'} }; c.alignment = { horizontal:'left', wrapText:true }; })();
   ws.getRow(r).height = 30;
 
+  addUsageSheet(wb, "'" + ws.name.replace(/'/g, "''") + "'!C" + grandRow + '*' + rate);
   return wb;
+}
+function addUsageSheet(wb, zakatFormula){
+  var ws = wb.addWorksheet('Pemakaian Zakat', { views:[{ state:'frozen', ySplit:1 }] });
+  ws.columns = [{width:18},{width:20},{width:18},{width:20},{width:18},{width:36},{width:18}];
+  ['Awal Saldo','Tanggal Pengeluaran','Pengeluaran (Rp)','Tanggal Pemasukan','Pemasukan (Rp)','Keterangan','Akhir Saldo'].forEach(function(h,i){
+    var c = ws.getCell(1, i+1);
+    c.value = h; c.font = { bold:true, color:{argb:'FF'+XLS_COLORS.white} }; c.alignment = { horizontal:'center' };
+    xlSetFill(c, 'FF'+XLS_COLORS.midGreen); xlBorder(c,'thin');
+  });
+  var L = ledger(state);
+  var rows = L.rows.length ? L.rows : [{ u:{ tglKeluar:'', keluar:null, tglMasuk:'', masuk:null, ket:'Belum ada pemakaian' }, awal:L.zakat, akhir:L.zakat }];
+  rows.forEach(function(r, i){
+    var n = i + 2, u = r.u;
+    var vals = [
+      { formula: i === 0 ? zakatFormula : 'G' + (n-1), result: r.awal },
+      u.tglKeluar || null, u.keluar, u.tglMasuk || null, u.masuk, u.ket || null,
+      { formula: 'A' + n + '-C' + n + '+E' + n, result: r.akhir }
+    ];
+    vals.forEach(function(v, col){
+      var c = ws.getCell(n, col+1);
+      c.value = v; xlBorder(c,'thin');
+      if (col === 0 || col === 2 || col === 4 || col === 6) c.numFmt = '#,##0';
+    });
+  });
 }
 
 var downloadsApi = null;
@@ -1599,7 +1773,7 @@ async function exportJSON(){
   closeSheets();
   var payload = {
     app: APP_ID, version: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
-    meta: state.meta, months: state.months, columnColors: state.columnColors
+    meta: state.meta, months: state.months, columnColors: state.columnColors, usage: state.usage
   };
   if (AndroidApp){
     AndroidApp.saveFile(backupFileName() + '.json', JSON.stringify(payload, null, 2), 'application/json');
@@ -1631,6 +1805,7 @@ function backupPayloadSlim(){
     app: APP_ID, version: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
     meta: state.meta,
     columnColors: state.columnColors,
+    usage: state.usage,
     months: state.months.map(function(m){
       return { name: m.name, items: m.items.map(function(it){
         var o = { jenis: it.jenis };
@@ -1811,6 +1986,7 @@ async function doRestore(){
   try{
     var parsed = await decodeBackup(text);
     if (!parsed || !Array.isArray(parsed.months) || !parsed.months.length) throw new Error('Isi backup tidak valid');
+    if (!Array.isArray(parsed.usage)) parsed.usage = state.usage; // backup lama: catatan pemakaian tidak dihapus
     state = normalizeState(parsed);
     pushHistory();
     persistNow();
@@ -1827,7 +2003,7 @@ function openResetConfirm(){
   sheet.innerHTML =
     '<div class="sheet__handle"></div>' +
     '<p class="sheet__title">Reset semua data?</p>' +
-    '<p class="sheet__subtitle">Seluruh isian tahun ini akan dikosongkan. Masih bisa dibatalkan dengan tombol Undo.</p>' +
+    '<p class="sheet__subtitle">Isian gaji tahun ini akan dikosongkan. Catatan pemakaian saldo zakat tetap disimpan. Masih bisa dibatalkan dengan tombol Undo.</p>' +
     '<div class="sheet-actions">' +
       sheetActionHtml('reset-confirm', 'refresh', 'Ya, reset semua', 'Data online ikut kosong di semua HP', true) +
       sheetActionHtml('close-sheet', 'close', 'Batal', 'Kembali tanpa perubahan') +
@@ -1849,7 +2025,8 @@ function handleImportFile(e){
       if (!parsed || !Array.isArray(parsed.months) || !parsed.months.length){
         throw new Error('Format file tidak dikenali');
       }
-      state = normalizeState(parsed);
+      if (!Array.isArray(parsed.usage)) parsed.usage = state.usage; // backup lama: catatan pemakaian tidak dihapus
+    state = normalizeState(parsed);
       pushHistory();
       persistNow();
       renderDynamic();
@@ -1891,6 +2068,9 @@ function onViewRootInput(e){
   if (t.matches('[data-field="nominal"]')){
     handleNominalInput(t, parseInt(t.dataset.month,10), t.dataset.item);
     persistDebounced();
+    patchLedger();
+  } else if (t.matches('[data-field^="u-"]')){
+    handleUsageInput(t);
   }
 }
 function onViewRootChange(e){
@@ -1898,6 +2078,9 @@ function onViewRootChange(e){
   var monthIdx = parseInt(t.dataset.month,10);
   var itemId = t.dataset.item;
   if (t.matches('[data-field="nominal"]')){
+    pushHistory();
+  } else if (t.matches('[data-field^="u-"]')){
+    handleUsageInput(t);
     pushHistory();
   } else if (t.matches('[data-field="jenis"]')){
     commitJenis(monthIdx, itemId, t.value);
@@ -1908,6 +2091,9 @@ function onGlobalClick(e){
   if (btn){
     var action = btn.dataset.action;
     if (action === 'toggle-month') toggleMonthExpanded(parseInt(btn.dataset.month,10));
+    else if (action === 'usage-add-out') addUsage('out');
+    else if (action === 'usage-add-in') addUsage('in');
+    else if (action === 'usage-remove') removeUsage(btn.dataset.id);
     else if (action === 'add-item') addItem(parseInt(btn.dataset.month,10));
     else if (action === 'remove-item') removeItem(parseInt(btn.dataset.month,10), btn.dataset.item);
     else if (action === 'open-color'){
